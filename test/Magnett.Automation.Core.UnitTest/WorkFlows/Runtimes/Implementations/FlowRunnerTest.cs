@@ -24,7 +24,7 @@ public class FlowRunnerTest
         var eventBus = new Mock<IEventBus>();   
         
         Assert.Throws<ArgumentNullException>(() =>
-            FlowRunner.Create(null, Context.Create(eventBus.Object)));
+            FlowRunner.Create(null!, Context.Create(eventBus.Object)));
     }
         
     [Fact]
@@ -33,7 +33,7 @@ public class FlowRunnerTest
         var definition = new Mock<IFlowDefinition>();
             
         Assert.Throws<ArgumentNullException>(() =>
-            FlowRunner.Create(definition.Object, null));
+            FlowRunner.Create(definition.Object, null!));
     }
         
     [Fact]

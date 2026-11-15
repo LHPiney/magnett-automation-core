@@ -34,7 +34,7 @@ public class CommonNamedKeyTest
     public void Create_When_Invoke_With_Null_KeyName_Throws_Exception()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            CommonNamedKey.Create(null));
+            CommonNamedKey.Create(null!));
 
     }
 
@@ -124,7 +124,7 @@ public class CommonNamedKeyTest
     [Fact]
     public void ImplicitOperator_WithNullOrEmptyString_ThrowsException()
     {
-        Assert.Throws<ArgumentNullException>(() => { CommonNamedKey key = (string)null; });
+        Assert.Throws<ArgumentNullException>(() => { CommonNamedKey key = (string)null!; });
         Assert.Throws<ArgumentNullException>(() => { CommonNamedKey key = ""; });
     }
 

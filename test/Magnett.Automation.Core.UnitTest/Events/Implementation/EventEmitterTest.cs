@@ -43,9 +43,9 @@ public class EventEmitterTest
         Assert.Equal(eventData, ((TestEvent)localEvent).Data);
         
         var streamEvent = default(IEvent);
-        if (await eventBus.EventReader.Reader.WaitToReadAsync())
+        if (await eventBus.EventReader!.Reader.WaitToReadAsync())
         {
-            if (eventBus.EventReader.Reader.TryRead(out var item))
+            if (eventBus.EventReader!.Reader.TryRead(out var item))
             {
                streamEvent = item;
             }

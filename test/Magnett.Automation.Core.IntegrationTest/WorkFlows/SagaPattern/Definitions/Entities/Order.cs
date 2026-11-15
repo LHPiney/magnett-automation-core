@@ -9,7 +9,7 @@ public class Order
 {
     private readonly IEventBus _eventBus;
 
-    public OrderState State { get; private set; }
+    public OrderState State { get; private set; } = null!;
     public Guid Id { get; }
     public double Amount { get; }
     public string Description { get; }

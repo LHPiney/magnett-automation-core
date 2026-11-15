@@ -5,7 +5,7 @@ namespace Magnett.Automation.Core.WorkFlows.Runtimes.Factories;
 
 public static class NodeFactory
 {
-    public static INodeBase CreateNode(INodeDefinition nodeDefinition, IEventBus eventBus)
+    public static INodeBase CreateNode(INodeDefinition nodeDefinition, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(nodeDefinition);
 

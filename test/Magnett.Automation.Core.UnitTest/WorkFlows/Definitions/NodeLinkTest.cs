@@ -16,14 +16,14 @@ public class NodeLinkTest
     public void Create_WhenFromNodeKeyIsNull_ThrowNewArgumentNullException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            NodeLink.Create(null, To, Code));
+            NodeLink.Create(null!, To, Code));
     }
     
     [Fact]
     public void Create_WhenToNodeKeyIsNull_ThrowNewArgumentNullException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            NodeLink.Create(From, null, Code));
+            NodeLink.Create(From, null!, Code));
     }
     
     [Theory]
@@ -32,7 +32,7 @@ public class NodeLinkTest
     public void Create_WhenCodeIsNullOrEmpty_ThrowNewArgumentNullException(string code)
     {
         Assert.Throws<ArgumentNullException>(() =>
-            NodeLink.Create(From, null, code));
+            NodeLink.Create(From, null!, code));
     }
 
     [Fact]

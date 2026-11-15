@@ -6,7 +6,7 @@ namespace Magnett.Automation.Core.StateMachines.Implementations;
 /// </summary>
 internal class Transition : ITransition
 {
-    private readonly Func<ITransition, Task> onTransitionAsync = null!;
+    private readonly Func<ITransition, Task>? onTransitionAsync;
 
     public CommonNamedKey ToStateKey { get; }
     public CommonNamedKey ActionKey { get; }
@@ -34,7 +34,7 @@ internal class Transition : ITransition
     public static Transition Create(
         string actionName,
         string toStateName,
-        Func<ITransition, Task> onTransitionAsync = null)
+        Func<ITransition, Task>? onTransitionAsync = null)
     {
         return new Transition(actionName, toStateName, onTransitionAsync);
     }

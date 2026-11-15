@@ -2,16 +2,18 @@
 
 public class NodeDefinition : INodeDefinition
 {
-    public CommonNamedKey Key { get; private init; }
-    public Type NodeType { get; private init; }
+    public CommonNamedKey Key { get; }
+    public Type NodeType { get; }
+
+    private NodeDefinition(CommonNamedKey key, Type nodeType)
+    {
+        Key = key;
+        NodeType = nodeType;
+    }
 
     public static NodeDefinition Create<TNodeType>(CommonNamedKey nodeName)
     {
-        return new NodeDefinition
-        {
-            Key = nodeName,
-            NodeType = typeof(TNodeType)
-        };
+        return new NodeDefinition(nodeName, typeof(TNodeType));
     }
 
     public static NodeDefinition Create(Type nodeType, CommonNamedKey nodeName)
@@ -19,10 +21,6 @@ public class NodeDefinition : INodeDefinition
         if (nodeType == null)
             throw new ArgumentNullException(nameof(nodeType));
             
-        return new NodeDefinition
-        {
-            Key = nodeName,
-            NodeType = nodeType
-        };
+        return new NodeDefinition(nodeName, nodeType);
     }
 }

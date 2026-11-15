@@ -9,5 +9,5 @@ public interface IFlowDefinition
     public INodeLink GetLink(CommonNamedKey nodeKe, string code);
     public bool HasNode(CommonNamedKey nodeKey);
     public INodeDefinition GetNode(CommonNamedKey nodeKey);
-    public INodeDefinition GetNode(CommonNamedKey nodeKey, string code);
+    public INodeDefinition? GetNode(CommonNamedKey nodeKey, string code);
 }

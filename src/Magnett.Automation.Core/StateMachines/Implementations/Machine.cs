@@ -12,11 +12,11 @@ namespace Magnett.Automation.Core.StateMachines.Implementations;
 /// </summary>
 public class Machine : EventEmitterEntity, IMachine
 {
-    private IState State { get; set; }
+    private IState State { get; set; } = null!; // set by InitializeAsync, always called from CreateAsync
     private IMachineDefinition Definition { get; }
     public IState Current => State;
 
-    protected Machine(IMachineDefinition definition, IEventBus eventBus) : base(eventBus)
+    protected Machine(IMachineDefinition definition, IEventBus? eventBus) : base(eventBus)
     {
         Id = Guid.NewGuid();
         Definition = definition ?? throw new ArgumentNullException(nameof(definition));
@@ -110,7 +110,7 @@ public class Machine : EventEmitterEntity, IMachine
 
     #endregion
 
-    public static async Task<IMachine> CreateAsync(IMachineDefinition definition, IEventBus eventBus = null)
+    public static async Task<IMachine> CreateAsync(IMachineDefinition definition, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         

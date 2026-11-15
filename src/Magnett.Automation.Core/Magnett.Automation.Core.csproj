@@ -9,13 +9,14 @@
         <Description>Magnett automation is build to facilitate orchestration workflows for process, services, integrations using code.</Description>
         <Product>Magnett.Automation.Core</Product>
         <Icon>PackageIcon.png</Icon>
-        <PackageVersion>1.1.0</PackageVersion>
+        <PackageVersion>2.0.0</PackageVersion>
         <RepositoryUrl>https://github.com/LHPiney/magnett-automation-core</RepositoryUrl>
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
         <EmbedUntrackedSources>true</EmbedUntrackedSources>
         <PackageTags>workflow orchestation automation statemachine net netcore</PackageTags>
-        <AssemblyVersion>1.1.0</AssemblyVersion>
+        <AssemblyVersion>2.0.0</AssemblyVersion>
         <LangVersion>13</LangVersion>
+        <Nullable>enable</Nullable>
         <PackageId>Magnett.Automation.Core</PackageId>
         <PackageProjectUrl>https://github.com/LHPiney/magnett-automation-core</PackageProjectUrl>
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -45,7 +46,19 @@ v.1.1.0 (2025-09-14)
 - Change: StateMachines add OnMachineInit and OnMachineChangeState events; updates to builders/collections/interfaces/exceptions; minor tweaks to Machine/State/Transition.
 - Change: Contexts add OnChangeFieldValueEvent; refactor Context/ContextField/ContextVault; adjust IContextVault.
 - Change: Workflow Definitions update FlowDefinition, IFlowDefinition and INodeDefinition; minor builder changes.
-- Change: Commons refine CommonNamedKey, DictionaryWrapper, Enumeration.</PackageReleaseNotes>
+- Change: Commons refine CommonNamedKey, DictionaryWrapper, Enumeration.
+
+v.2.0.0 (Unreleased)
+- Breaking: Drop support for net6.0 and net7.0. Targets net8.0, net9.0 and net10.0.
+- Breaking: Enable nullable reference types and annotate the public API:
+  Context.Value returns TValue?; NodeExit.Data and OnNode*Event.Data are string?;
+  OnChangeFieldValueEvent.Value/PreviousValue are object?; IContextVault stores object?;
+  IEventBus.EventReader is IEventReader?; IFlowDefinition.GetNode(key, code) returns INodeDefinition?.
+- Breaking: EventHandlerRegistry.Create and CreateWithAutoDiscovery require a logger (it already threw when null).
+- Change: Result.Failure accepts a null exception; Result&lt;T&gt; flags Value as not null when IsSuccess.
+- Change: Nodes, Machine.CreateAsync, FlowRunner.Create and NodeFactory accept a nullable IEventBus.
+- Fix: FlowRunner.Start throws InvalidOperationException when the flow has already finished instead of NullReferenceException.
+- Fix: NodeBase throws a clear error when transiting a node that is not initialized.</PackageReleaseNotes>
         <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
     </PropertyGroup>
     <PropertyGroup Label="Package">

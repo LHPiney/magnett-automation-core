@@ -7,7 +7,7 @@ public record OnNodeCompletedEvent(
     string Caller, 
     CommonNamedKey NodeName,
     string Code,
-    string Data) : Event(Name, Caller)
+    string? Data) : Event(Name, Caller)
 {
     /// <summary>
     /// Creates a new OnNodeCompletedEvent instance for the specified completed node.
@@ -20,7 +20,7 @@ public record OnNodeCompletedEvent(
     public static OnNodeCompletedEvent Create(
         CommonNamedKey nodeName,
         string code,
-        string data,
+        string? data,
         [CallerMemberName] string callerName = "")
     {
         return new OnNodeCompletedEvent(

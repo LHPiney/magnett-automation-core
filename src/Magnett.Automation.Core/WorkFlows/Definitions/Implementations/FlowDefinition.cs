@@ -13,7 +13,7 @@ internal class  FlowDefinition : IFlowDefinition
         CommonNamedKey     initialNode,
         NodeDefinitionList nodes,
         NodeLinkList       links,
-        CommonNamedKey     key = null,
+        CommonNamedKey?    key = null,
         int                version = 1)
     {
         InitialNode = initialNode
@@ -43,9 +43,9 @@ internal class  FlowDefinition : IFlowDefinition
         return _nodes.Get(nodeKey);
     }
 
-    public INodeDefinition GetNode(CommonNamedKey key, string code)
+    public INodeDefinition? GetNode(CommonNamedKey key, string code)
     {
-        INodeDefinition result = null;
+        INodeDefinition? result = null;
 
         var link = HasLink(key, code)
             ? GetLink(key, code)

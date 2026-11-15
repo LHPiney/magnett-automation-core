@@ -23,8 +23,8 @@ public class PreAuthorizePayment(CommonNamedKey name, IEventBus eventBus) : Node
     private readonly ContextField<Payment> _paymentField = ContextField<Payment>.WithName("Payment");
 
     private double _credit;
-    private Order _order;
-    private Payment _payment;
+    private Order _order = null!;
+    private Payment _payment = null!;
 
     private async Task<NodeExit> PreAuthorize()
     {
@@ -53,9 +53,9 @@ public class PreAuthorizePayment(CommonNamedKey name, IEventBus eventBus) : Node
                 $"Operation cancelled at {DateTime.UtcNow} ");
         }
         
-        _order = context.Value(_orderField);
+        _order = context.Value(_orderField)!;
         _credit = context.Value(_creditField);
-        _payment = await Payment.CreateAsync(_order.Amount, EventBus);
+        _payment = await Payment.CreateAsync(_order.Amount, EventBus!);
 
         await context.StoreAsync(_paymentField, _payment);
         await Task.Delay(1000, cancellationToken);

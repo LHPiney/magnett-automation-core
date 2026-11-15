@@ -7,7 +7,7 @@ namespace Magnett.Automation.Core.IntegrationTest.WorkFlows.SimpleFlow.Definitio
 
 public static class SimpleFlowDefinition
 {
-    private static IFlowDefinition _definition;
+    private static IFlowDefinition _definition = null!;
         
     static SimpleFlowDefinition()
     {

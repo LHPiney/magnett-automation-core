@@ -6,12 +6,12 @@ namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 
 public abstract class Node : NodeBase, INode
 {
-    protected Node(string name, IEventBus eventBus) : base(name, eventBus)
+    protected Node(string name, IEventBus? eventBus) : base(name, eventBus)
     {
             
     }
         
-    protected Node(CommonNamedKey key, IEventBus eventBus) : base(key, eventBus)
+    protected Node(CommonNamedKey key, IEventBus? eventBus) : base(key, eventBus)
     {
             
     }
@@ -23,7 +23,7 @@ public abstract class Node : NodeBase, INode
 
     public async Task<NodeExit> Execute(Context context, CancellationToken cancellationToken)
     {
-        NodeExit result = null;
+        NodeExit? result = null;
         try
         {
             await TransitStateAsync(NodeAction.Execute, OnNodeExecuteEvent.Create(Key), cancellationToken);
@@ -42,7 +42,7 @@ public abstract class Node : NodeBase, INode
             }
         }
         
-        return result;
+        return result!; // assigned in try or catch
     }
     
     protected abstract NodeExit Handle(Context context);

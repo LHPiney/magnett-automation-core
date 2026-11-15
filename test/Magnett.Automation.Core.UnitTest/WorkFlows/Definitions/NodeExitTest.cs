@@ -18,7 +18,7 @@ public class NodeExitTest
     public void CreateAsEnumeration_WhenCodeIsNull_ThrowException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            _ = NodeExit.Completed((Enumeration) null));
+            _ = NodeExit.Completed((Enumeration) null!));
     }
         
     [Fact]
@@ -54,7 +54,7 @@ public class NodeExitTest
     public void CreateAsString_WhenCodeIsNull_ThrowException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            _ = NodeExit.Completed((string) null));
+            _ = NodeExit.Completed((string) null!));
     }
         
     [Fact]
@@ -90,7 +90,7 @@ public class NodeExitTest
     public void PausedAsString_WhenCodeIsNull_ThrowException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            _ = NodeExit.Paused((string) null));
+            _ = NodeExit.Paused((string) null!));
     }
         
     [Fact]
@@ -119,7 +119,7 @@ public class NodeExitTest
     public void PausedAsEnumeration_WhenCodeIsNull_ThrowException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            _ = NodeExit.Paused((Enumeration) null));
+            _ = NodeExit.Paused((Enumeration) null!));
     }
         
     [Fact]
@@ -148,7 +148,7 @@ public class NodeExitTest
     public void CancelledAsString_WhenCodeIsNull_ThrowException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            _ = NodeExit.Cancelled((string) null));
+            _ = NodeExit.Cancelled((string) null!));
     }
         
     [Fact]
@@ -177,7 +177,7 @@ public class NodeExitTest
     public void CancelledAsEnumeration_WhenCodeIsNull_ThrowException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            _ = NodeExit.Cancelled((Enumeration) null));
+            _ = NodeExit.Cancelled((Enumeration) null!));
     }
         
     [Fact]

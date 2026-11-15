@@ -22,6 +22,6 @@ public sealed class OrderState : Machine
 
     public override string ToString()
     {
-        return Current.ToString();
+        return Current.ToString() ?? string.Empty;
     }
 }

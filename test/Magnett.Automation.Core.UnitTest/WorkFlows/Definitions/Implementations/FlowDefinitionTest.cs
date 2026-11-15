@@ -25,7 +25,7 @@ public class FlowDefinitionTest
         var nodeLinkList = new Mock<NodeLinkList>();
 
         Assert.Throws<ArgumentNullException>(() =>
-            FlowDefinition.Create(null, nodeList.Object, nodeLinkList.Object));
+            FlowDefinition.Create(null!, nodeList.Object, nodeLinkList.Object));
     }
     [Fact]
     public void Create_WhenNodeListIsNull_ThrowException()
@@ -33,7 +33,7 @@ public class FlowDefinitionTest
         var nodeLinkList = new Mock<NodeLinkList>();
 
         Assert.Throws<ArgumentNullException>(() =>
-            FlowDefinition.Create(InitialNodeKey,null, nodeLinkList.Object));
+            FlowDefinition.Create(InitialNodeKey,null!, nodeLinkList.Object));
     }       
     [Fact]
     public void Create_WhenNodeLinkListIsNull_ThrowException()
@@ -41,7 +41,7 @@ public class FlowDefinitionTest
         var nodeDefinitionList = new Mock<NodeDefinitionList>();
 
         Assert.Throws<ArgumentNullException>(() =>
-            FlowDefinition.Create(InitialNodeKey, nodeDefinitionList.Object, null));       
+            FlowDefinition.Create(InitialNodeKey, nodeDefinitionList.Object, null!));       
     }
         
     [Fact]
@@ -120,7 +120,7 @@ public class FlowDefinitionTest
         var node = definition.GetNode(initialNode.Object.Key, ExitCode);
             
         Assert.NotNull(node);
-        Assert.Equal(SecondNodeKey, node.Key);
+        Assert.Equal(SecondNodeKey, node!.Key);
     }
 
     [Fact]

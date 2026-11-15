@@ -36,7 +36,7 @@ public class StateTest
         Assert.Throws<ArgumentNullException>(() =>
             State.Create(
                 InitialStateKey.Name,
-                null));
+                null!));
     }
 
     [Fact]

@@ -1,5 +1,4 @@
-﻿#nullable enable
-using System.Threading;
+﻿using System.Threading;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
 using Magnett.Automation.Core.StateMachines;
@@ -8,15 +7,15 @@ using Magnett.Automation.Core.WorkFlows.Runtimes.Events;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 
-public abstract class NodeBase(CommonNamedKey key, IEventBus eventBus): EventEmitterEntity(eventBus)
+public abstract class NodeBase(CommonNamedKey key, IEventBus? eventBus): EventEmitterEntity(eventBus)
 {
     protected IState? CurrentState => States?.Current; 
     protected IMachine? States { get; private set; }
-    public NodeState? State =>  NodeState.WithName(CurrentState?.Key);
+    public NodeState State =>  NodeState.WithName(CurrentState?.Key);
     public CommonNamedKey Key { get; } = key ?? throw new ArgumentNullException(nameof(key));
     public bool IsInitialized => States is not null && CurrentState is not null;
 
-    protected NodeBase(string name, IEventBus eventBus) : this(CommonNamedKey.Create(name), eventBus)
+    protected NodeBase(string name, IEventBus? eventBus) : this(CommonNamedKey.Create(name), eventBus)
     {
             
     }
@@ -105,6 +104,8 @@ public abstract class NodeBase(CommonNamedKey key, IEventBus eventBus): EventEmi
         ArgumentNullException.ThrowIfNull(eventToPublish, nameof(eventToPublish));
 
         if (cancellationToken.IsCancellationRequested) return;
+
+        if (States is null) throw new InvalidOperationException($"Node {Key.Name} is not initialized");
 
         await States.DispatchAsync(stateTransition);
         await EmitEventAsync(eventToPublish, cancellationToken);

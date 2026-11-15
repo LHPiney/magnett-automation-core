@@ -10,13 +10,13 @@ public class EventTest
     public void Create_When_Invoke_Without_Name_Throws_Exception()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            new EventMock(null, "Caller"));
+            new EventMock(null!, "Caller"));
     }
     
     [Fact]
     public void Create_When_Invoke_Without_Caller_Store_Empty()
     {
-        var eventInstance = new EventMock("Name", null);
+        var eventInstance = new EventMock("Name", null!);
         
         Assert.NotNull(eventInstance);
         Assert.Equal(string.Empty, eventInstance.Caller);

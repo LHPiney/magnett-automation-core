@@ -138,8 +138,7 @@ public class FlowVault(
             FlowInstanceCreatedEvent.Create(
                 flow.Id,
                 definitionKey,
-                definition.Version,
-                DateTime.UtcNow),
+                definition.Version),
             ct);
 
         _logger.LogInformation("Created workflow instance {FlowId} from definition {DefinitionKey}", flow.Id, definitionKey);

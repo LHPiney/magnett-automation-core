@@ -17,7 +17,7 @@ public class FlowTest
     public void Create_WhenInvoke_WhenFlowRunnerIsNull_ThrowsException()
     {
         Assert.Throws<ArgumentNullException>(() => 
-            Flow.Create(null));
+            Flow.Create(null!));
     }
         
     [Fact]

@@ -41,7 +41,7 @@ public class EventBusDefaultMetricsTest
 
         await eventBus.StopAsync();
 
-        var metricsRegistry = (MetricsRegistry)eventBus.MetricsRegistry;
+        var metricsRegistry = (MetricsRegistry)eventBus.MetricsRegistry!;
         Assert.NotNull(metricsRegistry);
         
         var publishedCount = metricsRegistry.GetCounterValue(EventsPublished.Name);

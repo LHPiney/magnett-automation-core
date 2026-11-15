@@ -50,7 +50,7 @@ public class ConfirmPayment(CommonNamedKey name, IEventBus eventBus) : NodeAsync
                 $"Operation cancelled at {DateTime.UtcNow} ");
         }
         
-        var payment = context.Value(_paymentField);
+        var payment = context.Value(_paymentField)!;
 
         return context.Value(_canMakePayment)
             ? await Confirm(payment)

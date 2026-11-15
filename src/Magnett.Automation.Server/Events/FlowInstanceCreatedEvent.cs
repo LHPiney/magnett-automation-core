@@ -9,14 +9,12 @@ public record FlowInstanceCreatedEvent(
     string Caller,
     Guid FlowId,
     string DefinitionKey,
-    int DefinitionVersion,
-    DateTime CreatedAt) : Event(Name, Caller)
+    int DefinitionVersion) : Event(Name, Caller)
 {
     public static FlowInstanceCreatedEvent Create(
         Guid flowId,
         string definitionKey,
         int definitionVersion,
-        DateTime createdAt,
         [CallerMemberName] string callerName = "")
     {
         return new FlowInstanceCreatedEvent(
@@ -24,7 +22,6 @@ public record FlowInstanceCreatedEvent(
             callerName,
             flowId,
             definitionKey,
-            definitionVersion,
-            createdAt);
+            definitionVersion);
     }
 }

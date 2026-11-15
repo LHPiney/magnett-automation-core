@@ -21,23 +21,23 @@ public sealed class FlowRunner : FlowRunnerBase
     
     public override async Task<NodeExit> Start(CancellationToken cancellationToken = default)
     {
-        bool isFlowFinished;
-        NodeExit nodeExit;
+        var nodeToRun = NodeToRun 
+                        ?? throw new InvalidOperationException("There is no node to run, the flow has already finished");
             
-        do
+        while (true)
         {
-            nodeExit = await ExecuteNodeAsync(NodeToRun, cancellationToken);
-            NodeToRun = NextNode();
-            isFlowFinished = (NodeToRun is null);
+            var nodeExit = await ExecuteNodeAsync(nodeToRun, cancellationToken);
+            NodeToRun = NextNode(nodeToRun, nodeExit);
 
-        } while (!isFlowFinished);
+            if (NodeToRun is null) return nodeExit;
 
-        return nodeExit;
+            nodeToRun = NodeToRun;
+        }
 
-        INodeBase NextNode()
+        INodeBase? NextNode(INodeBase node, NodeExit nodeExit)
         {
             var nextNodeDefinition = Definition
-                .GetNode(NodeToRun.Key, nodeExit.Code);
+                .GetNode(node.Key, nodeExit.Code);
             
             return nextNodeDefinition is null 
                 ? null 
@@ -58,8 +58,8 @@ public sealed class FlowRunner : FlowRunnerBase
     public static IFlowRunner  Create(
         IFlowDefinition definition, 
         Context context, 
-        IEventBus eventBus = null,
-        ILogger<FlowRunner> logger = null)
+        IEventBus? eventBus = null,
+        ILogger<FlowRunner>? logger = null)
     {
         logger ??= LoggerFactory    
             .Create(builder => builder.AddConsole(opt => 

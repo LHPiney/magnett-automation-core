@@ -7,7 +7,7 @@ public record OnNodeCancelledEvent(
     string Caller, 
     CommonNamedKey NodeName,
     string Code,
-    string Data) : Event(Name, Caller)
+    string? Data) : Event(Name, Caller)
 {
     /// <summary>
     /// Creates a new OnNodeCancelledEvent instance for the specified cancelled node.
@@ -20,7 +20,7 @@ public record OnNodeCancelledEvent(
     public static OnNodeCancelledEvent Create(
         CommonNamedKey nodeName,
         string code,
-        string data,
+        string? data,
         [CallerMemberName] string callerName = "")
     {
         return new OnNodeCancelledEvent(

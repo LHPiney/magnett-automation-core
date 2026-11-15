@@ -38,7 +38,7 @@ public class MachineTest
     public async Task Create_When_Invoke_With_Null_Definition_Throw_Exception()
     {
         await Assert.ThrowsAsync<ArgumentNullException>( async () =>
-            await Machine.CreateAsync(null));
+            await Machine.CreateAsync(null!));
     }
         
     [Fact]

@@ -17,6 +17,6 @@ public class FlowRunnerBaseFake(
 {
     public override async Task<NodeExit> Start(CancellationToken cancellationToken = default)
     {
-        return await ExecuteNodeAsync(NodeToRun, cancellationToken);
+        return await ExecuteNodeAsync(NodeToRun!, cancellationToken);
     }
 }
