@@ -12,7 +12,7 @@ public class FlowDefinitionBuilder
     private readonly NodeLinkList       _links;
     private readonly NodeDefinitionList _nodes;
         
-    private CommonNamedKey _initialNode;
+    private CommonNamedKey? _initialNode;
 
     private FlowDefinitionBuilder()
     {
@@ -55,7 +55,7 @@ public class FlowDefinitionBuilder
 
     public IFlowDefinition BuildDefinition()
     {
-        return FlowDefinition.Create(_initialNode, _nodes, _links);
+        return FlowDefinition.Create(_initialNode!, _nodes, _links);
     }
 
     /// <summary>

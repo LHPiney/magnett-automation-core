@@ -36,7 +36,7 @@ public class DictionaryWrapperTest
     public void Create_When_Dictionary_IsNull_Throw_Exception()
     {
         Assert.Throws<ArgumentNullException>(() => 
-            DictionaryWrapperMockup.Create(null));
+            DictionaryWrapperMockup.Create(null!));
     }
         
     [Fact]

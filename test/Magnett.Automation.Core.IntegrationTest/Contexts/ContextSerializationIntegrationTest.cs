@@ -1,4 +1,3 @@
-#nullable enable
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Contexts.Serializations;
 using Magnett.Automation.Core.Events;

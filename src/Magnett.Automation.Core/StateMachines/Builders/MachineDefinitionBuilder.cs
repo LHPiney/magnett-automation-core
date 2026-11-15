@@ -3,7 +3,7 @@
 public class MachineDefinitionBuilder
 {
     private readonly StateList _states;
-    private IState _initialState;
+    private IState? _initialState;
 
     private MachineDefinitionBuilder()
     {
@@ -46,7 +46,7 @@ public class MachineDefinitionBuilder
 
     public IMachineDefinition BuildDefinition()
     {
-        return MachineDefinition.Create(_initialState, _states);
+        return MachineDefinition.Create(_initialState!, _states);
     }
 
     /// <summary>

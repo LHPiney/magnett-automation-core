@@ -19,7 +19,7 @@ public class MachineDefinitionTest
         var stateList    = new Mock<StateList>();
             
         Assert.Throws<ArgumentNullException>(()=>
-            MachineDefinition.Create(null, stateList.Object));
+            MachineDefinition.Create(null!, stateList.Object));
             
     }
         
@@ -29,7 +29,7 @@ public class MachineDefinitionTest
         var initialState = new Mock<IState>();
 
         Assert.Throws<ArgumentNullException>(()=>
-            MachineDefinition.Create(initialState.Object, null));
+            MachineDefinition.Create(initialState.Object, null!));
     }
         
     [Fact]

@@ -1,5 +1,4 @@
-﻿#nullable enable
-using System.Linq;
+﻿using System.Linq;
 using System.Threading;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
@@ -13,7 +12,7 @@ public abstract class FlowRunnerBase : IFlowRunner
 {
     private readonly EventCollection _events = [];
     protected IFlowDefinition Definition { get; }
-    protected INodeBase NodeToRun { get; set; }
+    protected INodeBase? NodeToRun { get; set; }
     protected IEventBus? EventBus { get; }
     protected ILogger Logger { get; }
     

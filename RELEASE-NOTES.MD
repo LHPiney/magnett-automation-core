@@ -20,3 +20,15 @@ v.1.1.0 (2025-09-14)
 - Change: Contexts add OnChangeFieldValueEvent; refactor Context/ContextField/ContextVault; adjust IContextVault.
 - Change: Workflow Definitions update FlowDefinition, IFlowDefinition and INodeDefinition; minor builder changes.
 - Change: Commons refine CommonNamedKey, DictionaryWrapper, Enumeration.
+
+v.2.0.0 (Unreleased)
+- Breaking: Drop support for net6.0 and net7.0. Targets net8.0, net9.0 and net10.0.
+- Breaking: Enable nullable reference types and annotate the public API:
+  Context.Value returns TValue?; NodeExit.Data and OnNode*Event.Data are string?;
+  OnChangeFieldValueEvent.Value/PreviousValue are object?; IContextVault stores object?;
+  IEventBus.EventReader is IEventReader?; IFlowDefinition.GetNode(key, code) returns INodeDefinition?.
+- Breaking: EventHandlerRegistry.Create and CreateWithAutoDiscovery require a logger (it already threw when null).
+- Change: Result.Failure accepts a null exception; Result<T> flags Value as not null when IsSuccess.
+- Change: Nodes, Machine.CreateAsync, FlowRunner.Create and NodeFactory accept a nullable IEventBus.
+- Fix: FlowRunner.Start throws InvalidOperationException when the flow has already finished instead of NullReferenceException.
+- Fix: NodeBase throws a clear error when transiting a node that is not initialized.

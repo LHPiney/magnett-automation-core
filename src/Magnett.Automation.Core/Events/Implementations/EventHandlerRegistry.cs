@@ -13,10 +13,10 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
     private readonly HashSet<Type> _eventHandlers = [];
     private readonly MemoryCache _handlerCache;
     private readonly ILogger _logger;
-    private readonly IServiceProvider _serviceProvider;
+    private readonly IServiceProvider? _serviceProvider;
     private bool _disposed;
     
-    private EventHandlerRegistry(ILogger logger, IServiceProvider serviceProvider = null)
+    private EventHandlerRegistry(ILogger logger, IServiceProvider? serviceProvider = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
         
@@ -155,7 +155,7 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
         return this;
     }
     
-    private object CreateWithActivator(Type handlerType)
+    private object? CreateWithActivator(Type handlerType)
     {
         var constructors = handlerType.GetConstructors();
         if (constructors.Length == 0)
@@ -166,12 +166,12 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
             .First();
 
         var parameters = constructor.GetParameters();
-        var args = new object[parameters.Length];
+        var args = new object?[parameters.Length];
 
         for (int i = 0; i < parameters.Length; i++)
         {
             var paramType = parameters[i].ParameterType;
-            object value = null;
+            object? value = null;
 
             if (_serviceProvider != null)
             {
@@ -198,7 +198,7 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
         return Activator.CreateInstance(handlerType, args);
     }
     
-    private IEventHandler<TEvent> CreateOrGetCachedHandler<TEvent>(Type handlerType)
+    private IEventHandler<TEvent>? CreateOrGetCachedHandler<TEvent>(Type handlerType)
       where TEvent : IEvent
     {
         var key = $"handler:{handlerType.FullName}";
@@ -210,7 +210,7 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
         
         try
         {
-            object handler = null;
+            object? handler = null;
             if (_serviceProvider != null)
             {
                 handler = _serviceProvider.GetService(handlerType);
@@ -252,7 +252,7 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
         }
         catch (ReflectionTypeLoadException ex)
         {
-            return ex.Types.Where(type => type != null);
+            return ex.Types.Where(type => type != null)!;
         }
         catch (Exception)
         {
@@ -281,7 +281,7 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
     /// <summary>
     /// Creates a new EventHandlerRegistry instance
     /// </summary>
-    public static EventHandlerRegistry Create(ILogger logger = null, IServiceProvider serviceProvider = null)
+    public static EventHandlerRegistry Create(ILogger logger, IServiceProvider? serviceProvider = null)
     {
         return new EventHandlerRegistry(logger, serviceProvider);
     }
@@ -289,7 +289,7 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
     /// <summary>
     /// Creates a new EventHandlerRegistry with automatic discovery of all event handlers
     /// </summary>
-    public static EventHandlerRegistry CreateWithAutoDiscovery(ILogger logger = null, IServiceProvider serviceProvider = null)
+    public static EventHandlerRegistry CreateWithAutoDiscovery(ILogger logger, IServiceProvider? serviceProvider = null)
     {
         var registry = new EventHandlerRegistry(logger, serviceProvider);
         

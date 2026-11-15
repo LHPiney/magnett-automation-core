@@ -17,7 +17,7 @@ public class NodeFactoryTest
     {
         var eventBus = new Mock<IEventBus>();
         Assert.Throws<ArgumentNullException>(() => 
-            NodeFactory.CreateNode(null, eventBus.Object));
+            NodeFactory.CreateNode(null!, eventBus.Object));
     }
     
     [Fact]

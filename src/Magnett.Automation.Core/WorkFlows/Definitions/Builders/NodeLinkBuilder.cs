@@ -8,7 +8,7 @@ public class NodeLinkBuilder : INodeLinkBuilder, IGotoNodeLinkBuilder
     private readonly Func<CommonNamedKey, INodeLink, INodeLinkBuilder> _storeAction;
     private readonly Func<FlowDefinitionBuilder> _returnAction;
         
-    private string _code;
+    private string? _code;
         
     private NodeLinkBuilder(
         CommonNamedKey fromNode, 
@@ -47,7 +47,7 @@ public class NodeLinkBuilder : INodeLinkBuilder, IGotoNodeLinkBuilder
     {
         return _storeAction.Invoke(
             _fromNode,
-            NodeLink.Create(_fromNode, toNodeKey, _code));
+            NodeLink.Create(_fromNode, toNodeKey, _code!));
     }
     #endregion
 

@@ -11,7 +11,7 @@ namespace Magnett.Automation.Core.UnitTest.Events.Fakes;
 public class SecondTestEventHandler : IEventHandler<SecondTestEvent>
 {
     public bool WasHandled { get; private set; }
-    public SecondTestEvent LastHandledEvent { get; private set; }
+    public SecondTestEvent? LastHandledEvent { get; private set; }
     
     public Task Handle(SecondTestEvent @event, ILogger logger, CancellationToken cancellationToken)
     {

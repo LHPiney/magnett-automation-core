@@ -7,7 +7,7 @@ public record OnNodeFailedEvent(
     string Caller, 
     CommonNamedKey NodeName,
     string Code,
-    string Data) : Event(Name, Caller)
+    string? Data) : Event(Name, Caller)
 {
     /// <summary>
     /// Creates a new OnNodeFailedEvent instance for the specified failed node.
@@ -20,7 +20,7 @@ public record OnNodeFailedEvent(
     public static OnNodeFailedEvent Create(
         CommonNamedKey nodeName,
         string code,
-        string data,
+        string? data,
         [CallerMemberName] string callerName = "")
     {
         return new OnNodeFailedEvent(

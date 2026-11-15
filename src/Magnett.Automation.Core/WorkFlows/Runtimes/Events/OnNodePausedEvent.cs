@@ -7,7 +7,7 @@ public record OnNodePausedEvent(
     string Caller, 
     CommonNamedKey NodeName,
     string Code,
-    string Data) : Event(Name, Caller)
+    string? Data) : Event(Name, Caller)
 {
     /// <summary>
     /// Creates a new OnNodePausedEvent instance for the specified paused node.
@@ -20,7 +20,7 @@ public record OnNodePausedEvent(
     public static OnNodePausedEvent Create(
         CommonNamedKey nodeName,
         string code,
-        string data,
+        string? data,
         [CallerMemberName] string callerName = "")
     {
         return new OnNodePausedEvent(

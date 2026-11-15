@@ -31,8 +31,8 @@ public class CreateOrder(CommonNamedKey name, IEventBus eventBus) : NodeAsync(na
         
         var order = await Order.CreateAsync(
             context.Value(_amountField), 
-            context.Value(_descriptionField),
-            EventBus);
+            context.Value(_descriptionField)!,
+            EventBus!);
 
         await order.Validate();
 

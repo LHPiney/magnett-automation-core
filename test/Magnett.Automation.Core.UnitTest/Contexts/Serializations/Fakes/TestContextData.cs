@@ -1,5 +1,3 @@
-#nullable enable
-
 namespace Magnett.Automation.Core.UnitTest.Contexts.Serializations.Fakes;
 
 internal class TestContextData

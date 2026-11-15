@@ -15,7 +15,7 @@ public class NodeLinkKeyTest
     public void Create_WhenNodeKeyIsNull_ThrowNewArgumentNullException()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            NodeLinkKey.Create(null, Code));
+            NodeLinkKey.Create(null!, Code));
     }
 
     [Theory]
@@ -30,7 +30,7 @@ public class NodeLinkKeyTest
     [Fact]
     public void Create_WhenParametersAreValid_ReturnNodeLinkKeyValidInstance()
     {
-        var expectedName = $"{NodeKey?.Name}.{Code}";
+        var expectedName = $"{NodeKey.Name}.{Code}";
 
         var instance = NodeLinkKey.Create(NodeKey, Code);
         

@@ -13,7 +13,7 @@ public interface IEventBus: IAsyncDisposable, IDisposable
     public bool IsReady => State == EventBusState.Ready;
     public Task PublishAsync<TEvent>(TEvent @event, CancellationToken cancellationToken = default) where TEvent : IEvent;
     public IEventHandlerRegistry EventHandlerRegistry { get; }
-    public IEventReader EventReader { get; }
+    public IEventReader? EventReader { get; }
     public IMetricsRegistry? MetricsRegistry { get; }
     public IEventBus Start(CancellationToken cancellationToken = default);
     public Task StopAsync(CancellationToken cancellationToken = default);

@@ -44,7 +44,7 @@ public class EventBusTest
     public void Create_WhenLoggerIsNull_ShouldThrowArgumentNullException()
     {
         // Arrange
-        ILogger<EventBus> logger = null;
+        ILogger<EventBus>? logger = null;
 
         // Act & Assert
         Assert.Throws<ArgumentNullException>(() => EventBus.Create(logger!, startOnCreate: true));
@@ -58,7 +58,7 @@ public class EventBusTest
         var eventBus = EventBus.Create(logger.Object, startOnCreate: true);
 
         // Act & Assert
-        Assert.ThrowsAsync<ArgumentNullException>(() => eventBus.PublishAsync<TestEvent>(null));
+        Assert.ThrowsAsync<ArgumentNullException>(() => eventBus.PublishAsync<TestEvent>(null!));
     }
 
     [Fact]

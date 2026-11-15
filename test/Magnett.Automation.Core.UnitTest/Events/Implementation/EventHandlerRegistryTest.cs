@@ -50,7 +50,7 @@ public class EventHandlerRegistryTest : IDisposable
     public void Create_WithNullLogger_ShouldThrowArgumentNullException()
     {
         // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => EventHandlerRegistry.Create(null));
+        Assert.Throws<ArgumentNullException>(() => EventHandlerRegistry.Create(null!));
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class EventHandlerRegistryTest : IDisposable
     public void Register_WithNullType_ShouldThrowArgumentNullException()
     {
         // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => _registry.Register((Type)null));
+        Assert.Throws<ArgumentNullException>(() => _registry.Register((Type)null!));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class EventHandlerRegistryTest : IDisposable
     public void RegisterMany_WithNullCollection_ShouldThrowArgumentNullException()
     {
         // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => _registry.RegisterMany(null));
+        Assert.Throws<ArgumentNullException>(() => _registry.RegisterMany(null!));
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public class EventHandlerRegistryTest : IDisposable
     public void CreateHandlersForEvent_WithNullEvent_ShouldThrowArgumentNullException()
     {
         // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => _registry.GetEventHandlers<TestEvent>(null));
+        Assert.Throws<ArgumentNullException>(() => _registry.GetEventHandlers<TestEvent>(null!));
     }
 
     [Fact]
@@ -281,7 +281,7 @@ public class EventHandlerRegistryTest : IDisposable
     public void FromNamespace_WithNullNamespace_ShouldThrowArgumentException()
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => _registry.FromNamespace(null));
+        Assert.Throws<ArgumentException>(() => _registry.FromNamespace(null!));
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public class EventHandlerRegistryTest : IDisposable
         var currentAssembly = Assembly.GetExecutingAssembly();
 
         // Act
-        _registry.FromAssembly(currentAssembly.GetName().Name);
+        _registry.FromAssembly(currentAssembly.GetName().Name!);
 
         // Assert
         var handlers = _registry.GetEventHandlersTypes(_testEvent);
@@ -332,7 +332,7 @@ public class EventHandlerRegistryTest : IDisposable
     public void FromAssembly_WithNullAssemblyName_ShouldThrowArgumentException()
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => _registry.FromAssembly(null));
+        Assert.Throws<ArgumentException>(() => _registry.FromAssembly(null!));
     }
 
     [Fact]

@@ -7,8 +7,8 @@ public record OnChangeFieldValueEvent(
     string Caller, 
     string FieldName,
     Type   ValueType,
-    object Value,
-    object PreviousValue) : Event(Name, Caller)
+    object? Value,
+    object? PreviousValue) : Event(Name, Caller)
 {
     /// <summary>
     /// Creates a new OnChangeFieldValueEvent instance for the specified field value change.
@@ -22,8 +22,8 @@ public record OnChangeFieldValueEvent(
     public static OnChangeFieldValueEvent Create(
         string fieldName,
         Type   valueType,
-        object value,
-        object previousValue,
+        object? value,
+        object? previousValue,
         [CallerMemberName] string callerName = "")
     {
         return new OnChangeFieldValueEvent(

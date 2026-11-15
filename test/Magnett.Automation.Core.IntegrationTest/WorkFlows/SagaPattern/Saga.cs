@@ -72,8 +72,8 @@ public class Saga
         var snapShot = context.GetSnapshot();
         
         return new SagaResponse(
-            context.Value(_orderField),
-            context.Value(_paymentField),
+            context.Value(_orderField)!,
+            context.Value(_paymentField)!,
             flowExit.Result.State == ExitState.Failed);
     }
 

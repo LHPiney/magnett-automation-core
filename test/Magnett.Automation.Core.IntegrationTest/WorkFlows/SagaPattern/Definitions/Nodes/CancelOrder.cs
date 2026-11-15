@@ -27,7 +27,7 @@ public class CancelOrder(CommonNamedKey name, IEventBus eventBus) : NodeAsync(na
                 $"Operation cancelled at {DateTime.UtcNow} ");
         }
         
-        var order = await context.Value(_orderField)
+        var order = await context.Value(_orderField)!
             .Cancel();
         
         return NodeExit.Completed(

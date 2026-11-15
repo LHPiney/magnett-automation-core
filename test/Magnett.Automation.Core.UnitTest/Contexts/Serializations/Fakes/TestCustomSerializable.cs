@@ -1,4 +1,3 @@
-#nullable enable
 using Magnett.Automation.Core.Contexts.Serializations;
 using Magnett.Automation.Core.Contexts.Serializations.Attributes;
 using System;
@@ -9,7 +8,7 @@ namespace Magnett.Automation.Core.UnitTest.Contexts.Serializations.Fakes;
 [ContextSerializable]
 public class TestCustomSerializable : IContextSerializable
 {
-    public string Name { get; private set; }
+    public string Name { get; private set; } = string.Empty;
     public int Value { get; private set; }
     public bool WasDeserialized { get; private set; }
 

@@ -1,4 +1,3 @@
-#nullable enable
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Contexts.Serializations;
 using Magnett.Automation.Core.Contexts.Serializations.Attributes;
@@ -152,7 +151,7 @@ public class ContextSerializationTest
                 new ContextFieldSnapshot
                 {
                     FieldName = "ComplexField",
-                    FieldType = typeof(TestComplexType).AssemblyQualifiedName,
+                    FieldType = typeof(TestComplexType).AssemblyQualifiedName!,
                     Value = null,
                     SerializedValue = JsonSerializer.Serialize(originalValue, jsonOptions)
                 }
@@ -216,7 +215,7 @@ public class ContextSerializationTest
                 new()
                 {
                     FieldName = "IncompatibleField",
-                    FieldType = typeof(TestIncompatibleType).AssemblyQualifiedName,
+                    FieldType = typeof(TestIncompatibleType).AssemblyQualifiedName!,
                     Value = null,
                     SerializedValue = null
                 }
@@ -263,14 +262,14 @@ public class ContextSerializationTest
                 new()
                 {
                     FieldName = "NullStringField",
-                    FieldType = typeof(string).AssemblyQualifiedName,
+                    FieldType = typeof(string).AssemblyQualifiedName!,
                     Value = null,
                     SerializedValue = null
                 },
                 new()
                 {
                     FieldName = "NullIntField",
-                    FieldType = typeof(int?).AssemblyQualifiedName,
+                    FieldType = typeof(int?).AssemblyQualifiedName!,
                     Value = null,
                     SerializedValue = null
                 }
@@ -440,7 +439,7 @@ public class ContextSerializationTest
         var restoredValue = restoredContext.Value(field);
 
         Assert.NotNull(restoredValue);
-        Assert.Equal(originalValue.Id, restoredValue.Id);
+        Assert.Equal(originalValue.Id, restoredValue!.Id);
         Assert.Equal(originalValue.Name, restoredValue.Name);
         Assert.Equal(originalValue.Description, restoredValue.Description);
     }
@@ -463,7 +462,7 @@ public class ContextSerializationTest
         var restored = restoredContext.Value(field);
 
         Assert.NotNull(restored);
-        Assert.Equal("This should be serialized", restored.IncludedProperty);
+        Assert.Equal("This should be serialized", restored!.IncludedProperty);
         // Ignored properties should be null or default after deserialization
         Assert.Null(restored.IgnoredProperty);
         Assert.Null(restored.IgnoredWithReason);
@@ -486,7 +485,7 @@ public class ContextSerializationTest
         var restored = restoredContext.Value(field);
 
         Assert.NotNull(restored);
-        Assert.Equal("Include this", restored.SerializableProperty);
+        Assert.Equal("Include this", restored!.SerializableProperty);
         Assert.Null(restored.JsonIgnoredProperty);
     }
 
@@ -511,9 +510,9 @@ public class ContextSerializationTest
         var restored = restoredContext.Value(field);
 
         Assert.NotNull(restored);
-        Assert.Equal(1, restored.ParentId);
+        Assert.Equal(1, restored!.ParentId);
         Assert.NotNull(restored.Child);
-        Assert.Equal(2, restored.Child.ChildId);
+        Assert.Equal(2, restored!.Child!.ChildId);
         Assert.Equal("Nested", restored.Child.ChildName);
     }
 
@@ -535,7 +534,7 @@ public class ContextSerializationTest
         var restored = restoredContext.Value(field);
 
         Assert.NotNull(restored);
-        Assert.Equal("John", restored.FirstName);
+        Assert.Equal("John", restored!.FirstName);
         Assert.Equal("Doe", restored.LastName);
         // FullName should be recomputed
         Assert.Equal("John Doe", restored.FullName);

@@ -1,6 +1,4 @@
-﻿#nullable enable
-
-using System.Threading;
+﻿using System.Threading;
 using Magnett.Automation.Core.Contexts.Events;
 using Magnett.Automation.Core.Contexts.Serializations;
 using Magnett.Automation.Core.Events;
@@ -79,7 +77,7 @@ public class Context : EventEmitterEntity
     {
         if (!_contextVault.HasItem(field)) return default(TValue);;
 
-        return (TValue) _contextVault.Get(field);
+        return (TValue?) _contextVault.Get(field);
     }
 
     public bool TryGetValue<TValue>(ContextField<TValue> field, out TValue value)
@@ -88,7 +86,7 @@ public class Context : EventEmitterEntity
         {
             if (_contextVault.HasItem(field))
             {
-                value = (TValue)_contextVault.Get(field);
+                value = (TValue)_contextVault.Get(field)!;
                 return true;
             }
 

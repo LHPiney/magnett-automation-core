@@ -27,7 +27,7 @@ public sealed class EventBus : IEventBus
     private Task? _processingTask;
     public EventBusState State { get; private set; }    
     public IEventHandlerRegistry EventHandlerRegistry { get; }
-    public IEventReader EventReader => _eventStream;
+    public IEventReader? EventReader => _eventStream;
     public int QueueSize => _eventChannel.Reader.CanCount ? _eventChannel.Reader.Count : 0;
     public IMetricsRegistry? MetricsRegistry => _metricsCollector is MetricsCollector collector ? collector.Registry : null;
 

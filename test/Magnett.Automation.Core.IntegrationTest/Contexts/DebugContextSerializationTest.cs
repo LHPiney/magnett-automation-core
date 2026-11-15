@@ -1,4 +1,3 @@
-#nullable enable
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Contexts.Serializations;
 using Magnett.Automation.Core.WorkFlows.Serialization;
@@ -171,7 +170,7 @@ public class DebugContextSerializationTest
         // Check if the field was serialized
         var fieldSnapshot = snapshot.Fields.FirstOrDefault(f => f.FieldName == "TestComplex");
         Assert.NotNull(fieldSnapshot);
-        Assert.Equal(typeof(DebugTestComplexType).AssemblyQualifiedName, fieldSnapshot.FieldType);
+        Assert.Equal(typeof(DebugTestComplexType).AssemblyQualifiedName, fieldSnapshot!.FieldType);
         Assert.NotNull(fieldSnapshot.SerializedValue);
         
         // Debug - Check the serialized JSON
@@ -184,7 +183,7 @@ public class DebugContextSerializationTest
         var restoredValue = restoredContext.Value(complexField);
         
         Assert.NotNull(restoredValue);
-        Assert.Equal(999, restoredValue.Id);
+        Assert.Equal(999, restoredValue!.Id);
         Assert.Equal("CompatibilityTest", restoredValue.Name);
     }
 }

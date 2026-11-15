@@ -12,7 +12,7 @@ namespace Magnett.Automation.Core.UnitTest.Events.Fakes;
 public class TestEventHandler : IEventHandler<TestEvent>
 {
     public bool WasHandled { get; private set; }
-    public TestEvent LastHandledEvent { get; private set; }
+    public TestEvent? LastHandledEvent { get; private set; }
     
     public Task Handle(TestEvent @event, ILogger logger, CancellationToken cancellationToken)
     {
@@ -29,7 +29,7 @@ public class TestEventHandler : IEventHandler<TestEvent>
 public class AnotherTestEventHandler : IEventHandler<TestEvent>
 {
     public bool WasHandled { get; private set; }
-    public TestEvent LastHandledEvent { get; private set; }
+    public TestEvent? LastHandledEvent { get; private set; }
     
     public Task Handle(TestEvent @event, ILogger logger, CancellationToken cancellationToken)
     {
@@ -46,7 +46,7 @@ public class AnotherTestEventHandler : IEventHandler<TestEvent>
 public class AnotherTestEventEventHandler : IEventHandler<AnotherTestEvent>
 {
     public bool WasHandled { get; private set; }
-    public AnotherTestEvent LastHandledEvent { get; private set; }
+    public AnotherTestEvent? LastHandledEvent { get; private set; }
     
     public Task Handle(AnotherTestEvent @event, ILogger logger, CancellationToken cancellationToken)
     {

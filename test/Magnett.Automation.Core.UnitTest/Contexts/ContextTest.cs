@@ -1,5 +1,4 @@
-﻿#nullable enable
-using Magnett.Automation.Core.Contexts;
+﻿using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Events;
 using Moq;
 using System;
@@ -214,7 +213,7 @@ public class ContextTest
     {
         // Arrange
         var contextVault = new Mock<IContextVault>();
-        var eventBus = new Mock<IEventBus?>();
+        var eventBus = new Mock<IEventBus>();
 
         // Act
         var context = Context.Create(contextVault.Object, eventBus.Object);
@@ -228,10 +227,10 @@ public class ContextTest
     {
         // Arrange
         IContextVault? contextVault = null;
-        var eventBus = new Mock<IEventBus?>();
+        var eventBus = new Mock<IEventBus>();
 
         // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => Context.Create(contextVault, eventBus.Object));
+        Assert.Throws<ArgumentNullException>(() => Context.Create(contextVault!, eventBus.Object));
     }
 
     [Fact]
@@ -239,7 +238,7 @@ public class ContextTest
     {
         // Arrange
         var contextVault = new Mock<IContextVault>();
-        var eventBus = new Mock<IEventBus?>();
+        var eventBus = new Mock<IEventBus>();
         var context = Context.Create(contextVault.Object, eventBus.Object);
         var field = ContextField<string>.WithName("TestField")!;
         const string value = "TestValue";
@@ -256,7 +255,7 @@ public class ContextTest
     {
         // Arrange
         var contextVault = new Mock<IContextVault>();
-        var eventBus = new Mock<IEventBus?>();
+        var eventBus = new Mock<IEventBus>();
         var field = ContextField<string>.WithName("TestField")!;
         const string value = "TestValue";
 
@@ -318,7 +317,7 @@ public class ContextTest
     {
         // Arrange
         var contextVault = new Mock<IContextVault>();
-        var eventBus = new Mock<IEventBus?>();
+        var eventBus = new Mock<IEventBus>();
         var field = ContextField<string>.WithName("TestField")!;
         const string oldValue = "OldValue";
         const string newValue = "NewValue";
@@ -378,7 +377,7 @@ public class ContextTest
     {
         // Arrange
         var contextVault = new Mock<IContextVault>();
-        var eventBus = new Mock<IEventBus?>();
+        var eventBus = new Mock<IEventBus>();
         var context = Context.Create(contextVault.Object, eventBus.Object);
         ContextField<string?>? field = ContextField<string>.WithName("TestField")!;
 
@@ -417,7 +416,7 @@ public class ContextTest
     {
         // Arrange
         var contextVault = new Mock<IContextVault>();
-        var eventBus = new Mock<IEventBus?>();
+        var eventBus = new Mock<IEventBus>();
         var context = Context.Create(contextVault.Object, eventBus.Object);
      
         // Act & Assert

@@ -1,4 +1,3 @@
-#nullable enable
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Contexts.Serializations;
 using Magnett.Automation.Core.UnitTest.Contexts.Serializations.Fakes;
@@ -65,7 +64,7 @@ public class ContextSerializableTest
         var restoredValue = restoredContext.Value(field);
         
         Assert.NotNull(restoredValue);
-        Assert.Equal("DeserializeTest", restoredValue.Name);
+        Assert.Equal("DeserializeTest", restoredValue!.Name);
         Assert.Equal(456, restoredValue.Value);
         Assert.True(restoredValue.WasDeserialized);
     }
@@ -110,7 +109,7 @@ public class ContextSerializableTest
         
         var workingField = snapshot.Fields.Find(f => f.FieldName == "WorkingField");
         Assert.NotNull(workingField);
-        Assert.Equal("WorkingValue", workingField.Value);
+        Assert.Equal("WorkingValue", workingField!.Value);
     }
 
     [Fact]

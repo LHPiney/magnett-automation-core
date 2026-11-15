@@ -169,7 +169,7 @@ public class ResultGenericTest
     [Fact]
     public void Success_WhenInvokeWithNullValue_ReturnSuccessResultWithNull()
     {
-        var result = Result<string>.Success(null);
+        var result = Result<string>.Success(null!);
 
         Assert.True(result.IsSuccess);
         Assert.False(result.IsFailure);
@@ -181,7 +181,7 @@ public class ResultGenericTest
     [Fact]
     public void Failure_WhenInvokeWithNullMessage_ReturnFailureResultWithNullMessage()
     {
-        var result = Result<int>.Failure(null);
+        var result = Result<int>.Failure(null!);
 
         Assert.False(result.IsSuccess);
         Assert.True(result.IsFailure);

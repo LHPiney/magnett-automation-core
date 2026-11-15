@@ -7,7 +7,7 @@ namespace Magnett.Automation.Core.IntegrationTest.StateMachines.SimpleMachine.De
 
 public static class SimpleMachineDefinition
 {
-    private static IMachineDefinition _definition; 
+    private static IMachineDefinition _definition = null!;
             
     static SimpleMachineDefinition()
     {

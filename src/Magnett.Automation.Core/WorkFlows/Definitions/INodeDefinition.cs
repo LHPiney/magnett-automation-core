@@ -3,7 +3,7 @@
 public interface INodeDefinition
 {
     public CommonNamedKey Key { get; }
-    public string Name => Key?.Name;
+    public string Name => Key.Name;
     
     public Type NodeType { get; }
 }

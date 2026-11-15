@@ -31,7 +31,7 @@ public class FlowRunnerBaseTest
         var eventBus = new Mock<IEventBus>();   
         
         Assert.Throws<ArgumentNullException>(() =>
-            new FlowRunnerBaseFake(null, Context.Create(eventBus.Object), eventBus.Object, GetLogger()));
+            new FlowRunnerBaseFake(null!, Context.Create(eventBus.Object), eventBus.Object, GetLogger()));
     }
         
     [Fact]
@@ -41,7 +41,7 @@ public class FlowRunnerBaseTest
         var definition = new Mock<IFlowDefinition>();
             
         Assert.Throws<ArgumentNullException>(() =>
-            new FlowRunnerBaseFake(definition.Object, null, eventBus.Object, GetLogger()));
+            new FlowRunnerBaseFake(definition.Object, null!, eventBus.Object, GetLogger()));
     }
     
     [Fact]
@@ -51,7 +51,7 @@ public class FlowRunnerBaseTest
         var definition = new Mock<IFlowDefinition>();
             
         Assert.Throws<ArgumentNullException>(() =>
-            new FlowRunnerBaseFake(definition.Object, Context.Create(eventBus.Object), eventBus.Object, null));
+            new FlowRunnerBaseFake(definition.Object, Context.Create(eventBus.Object), eventBus.Object, null!));
     }
     
     [Fact]

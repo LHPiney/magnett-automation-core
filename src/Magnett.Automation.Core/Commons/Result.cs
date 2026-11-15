@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Magnett.Automation.Core.Commons;
 
 public class Result
@@ -24,7 +26,7 @@ public class Result
         return new Result(false, errorMessage);
     }
 
-    public static Result Failure(string errorMessage, Exception exception)
+    public static Result Failure(string errorMessage, Exception? exception)
     {
         return new Result(false, errorMessage, exception);
     }
@@ -37,7 +39,9 @@ public class Result
 
 public class Result<T>
 {
+    [MemberNotNullWhen(true, nameof(Value))]
     public bool IsSuccess { get; }
+    [MemberNotNullWhen(false, nameof(Value))]
     public bool IsFailure => !IsSuccess;
     public T? Value { get; }
     public string? ErrorMessage { get; }
@@ -66,7 +70,7 @@ public class Result<T>
         return new Result<T>(errorMessage);
     }
 
-    public static Result<T> Failure(string errorMessage, Exception exception)
+    public static Result<T> Failure(string errorMessage, Exception? exception)
     {
         return new Result<T>(errorMessage, exception);
     }
