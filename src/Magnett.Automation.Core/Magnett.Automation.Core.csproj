@@ -49,7 +49,7 @@ v.1.1.0 (2025-09-14)
 - Change: Commons refine CommonNamedKey, DictionaryWrapper, Enumeration.
 
 v.2.0.0 (Unreleased)
-- Breaking: Drop support for net6.0 and net7.0. Targets net8.0, net9.0 and net10.0.
+- Breaking: Drop support for net6.0 and net7.0. Targets net8.0, net9.0, net10.0 and net11.0.
 - Breaking: Enable nullable reference types and annotate the public API:
   Context.Value returns TValue?; NodeExit.Data and OnNode*Event.Data are string?;
   OnChangeFieldValueEvent.Value/PreviousValue are object?; IContextVault stores object?;
@@ -59,7 +59,7 @@ v.2.0.0 (Unreleased)
 - Change: Nodes, Machine.CreateAsync, FlowRunner.Create and NodeFactory accept a nullable IEventBus.
 - Fix: FlowRunner.Start throws InvalidOperationException when the flow has already finished instead of NullReferenceException.
 - Fix: NodeBase throws a clear error when transiting a node that is not initialized.</PackageReleaseNotes>
-        <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+        <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
     <PropertyGroup Label="Package">
       <PackageIcon>PackageIcon.png</PackageIcon>
@@ -74,10 +74,10 @@ v.2.0.0 (Unreleased)
       <None Include="PackageIcon.png" Pack="true" PackagePath="\PackageIcon.png" />
     </ItemGroup>
     <ItemGroup>
-      <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="9.0.2" />
-      <PackageReference Include="Microsoft.Extensions.Logging" Version="8.0.0" />
-      <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="8.0.0" />
-      <PackageReference Include="Microsoft.SourceLink.GitHub" Version="1.1.1">
+      <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
+      <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+      <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.15" />
+      <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404">
         <PrivateAssets>all</PrivateAssets>
         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>

@@ -35,8 +35,8 @@ We have structured issue templates to help you provide the right information:
 ## 🛠️ Development Setup
 
 ### Prerequisites
-- .NET 9.0 SDK
-- Visual Studio 2022 or VS Code
+- .NET 11.0 SDK and the .NET 10.0 and 11.0 runtimes
+- Visual Studio 2022, 2026, VS Code, JetBrains Rider
 - Git
 
 ### Getting Started

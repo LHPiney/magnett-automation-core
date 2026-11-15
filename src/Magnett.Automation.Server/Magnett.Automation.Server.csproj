@@ -29,9 +29,9 @@
 - Initial release of Magnett.Automation.Server
 - IFlowVault interface for workflow instance management
 - Foundation for SaaS workflow orchestration platform
-- Targets net8.0, net9.0 and net10.0
+- Targets net8.0, net9.0, net10.0 and net11.0
 - Nullable reference types enabled</PackageReleaseNotes>
-        <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+        <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
     
     <PropertyGroup Label="Package">
@@ -53,7 +53,7 @@
     </ItemGroup>
     
     <ItemGroup>
-      <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.0.2" />
+      <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
       <PackageReference Include="Microsoft.SourceLink.GitHub" Version="1.1.1">
         <PrivateAssets>all</PrivateAssets>
         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
