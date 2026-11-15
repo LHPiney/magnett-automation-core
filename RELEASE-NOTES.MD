@@ -22,7 +22,7 @@ v.1.1.0 (2025-09-14)
 - Change: Commons refine CommonNamedKey, DictionaryWrapper, Enumeration.
 
 v.2.0.0 (Unreleased)
-- Breaking: Drop support for net6.0 and net7.0. Targets net8.0, net9.0 and net10.0.
+- Breaking: Drop support for net6.0 and net7.0. Targets net8.0, net9.0, net10.0 and net11.0.
 - Breaking: Enable nullable reference types and annotate the public API:
   Context.Value returns TValue?; NodeExit.Data and OnNode*Event.Data are string?;
   OnChangeFieldValueEvent.Value/PreviousValue are object?; IContextVault stores object?;
