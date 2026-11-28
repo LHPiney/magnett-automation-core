@@ -25,12 +25,13 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.1'
+          ruby-version: '3.3'
 
       - name: Install Jekyll dependencies
         # The Gemfile lives in docs/, so bundler-cache at the repository root does not install it.
+        # --frozen installs exactly docs/Gemfile.lock and fails if the lock is out of date.
         working-directory: docs
-        run: bundle install
+        run: bundle install --frozen
 
       - name: Setup Pages
         id: pages
