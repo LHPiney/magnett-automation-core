@@ -453,3 +453,8 @@ $RECYCLE.BIN/
 ##
 CLAUDE.local.md
 .claude/settings.local.json
+
+##
+## Local SDD working files (plan and tasks, never committed)
+##
+/.specs-work/

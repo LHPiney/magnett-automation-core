@@ -5,7 +5,7 @@ description: Derive tasks.md from an approved SDD plan as an ordered, test-first
 
 # spec-tasks
 
-Produces `specs/NNN-short-name/tasks.md`.
+Produces `.specs-work/NNN-short-name/tasks.md`, a local working file that is git-ignored and never committed.
 
 ## Preconditions
 - `plan.md` exists with `status: approved`. If not, stop and suggest `spec-plan`.
@@ -24,7 +24,7 @@ Produces `specs/NNN-short-name/tasks.md`.
 4. Keep each task small enough to finish in one commit.
 5. Append the final tasks: docs (T-900 style), release notes when the change is public, and `verify`.
 6. Confirm that every AC in the spec is covered by at least one task. List any gaps and fix them before writing the file.
-7. Write `specs/NNN-short-name/tasks.md` and report the task count and any gaps.
+7. Write `.specs-work/NNN-short-name/tasks.md` and report the task count and any gaps.
 
 ## Rules
 - Write tasks in English.

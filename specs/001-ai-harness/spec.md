@@ -73,3 +73,8 @@ and features start without an agreed specification.
 
 ## Exceptions to the constitution
 - None
+
+## Changelog
+- 2026-11-28, approved: plan approved during planning; scope and decisions as recorded in the approved plan.
+- 2026-11-28, process change: `plan.md` and `tasks.md` moved out of the repository to the local, git-ignored `.specs-work/001-ai-harness/`. Only `spec.md` is committed from now on. The SDD rules, `specs/README.md` and the `spec-plan` and `spec-tasks` skills were updated to match.
+- Open verifications: T-009 (dry run of the workflow on a throwaway idea) and T-010 (net10.0 tests, which need the .NET 10 runtime).

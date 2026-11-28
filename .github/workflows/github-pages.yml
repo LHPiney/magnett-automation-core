@@ -2,9 +2,9 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ develop, main ]
   pull_request:
-    branches: [ master, main ]
+    branches: [ develop, main ]
 
 permissions:
   contents: read
@@ -20,32 +20,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-        
+        uses: actions/checkout@v7
+
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.1'
-          bundler-cache: true
-          cache-version: 0
-          
+          ruby-version: '3.3'
+
+      - name: Install Jekyll dependencies
+        # The Gemfile lives in docs/, so bundler-cache at the repository root does not install it.
+        # --frozen installs exactly docs/Gemfile.lock and fails if the lock is out of date.
+        working-directory: docs
+        run: bundle install --frozen
+
       - name: Setup Pages
         id: pages
-        uses: actions/configure-pages@v4
-        
+        uses: actions/configure-pages@v6
+
       - name: Build with Jekyll
         run: |
           cd docs
           bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
         env:
           JEKYLL_ENV: production
-          
+
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: docs/_site
 
   deploy:
+    # Only pushes to main publish the site. Pull requests and develop build it but do not deploy.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -54,4 +60,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
