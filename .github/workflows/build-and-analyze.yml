@@ -2,9 +2,13 @@ name: Build and Analyze
 
 on:
   push:
-    branches: [ main ]
+    branches: [ develop, main ]
   pull_request:
-    branches: [ main ]
+    branches: [ develop, main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 
 env:
   SOLUTION_NAME: 'magnett-automation-core.sln'
@@ -13,43 +17,46 @@ jobs:
   build-and-analyze:
     name: Build and analyze
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup .NET 8.0
-        uses: actions/setup-dotnet@v3
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
 
       - name: Setup .NET 9.0
-        uses: actions/setup-dotnet@v3
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '9.0.x'
 
       - name: Setup .NET 10.0
-        uses: actions/setup-dotnet@v3
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
       - name: Setup .NET 11.0
-        uses: actions/setup-dotnet@v3
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-          
+
       - name: Set up JDK 17
-        uses: actions/setup-java@v3
+        # Sonar gate: pushes, and same-repository PRs targeting develop (not Dependabot).
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        uses: actions/setup-java@v6
         with:
           java-version: 17
           distribution: 'zulu'
 
       - name: Cache SonarCloud packages
-        uses: actions/cache@v3
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        uses: actions/cache@v6
         with:
-          path: ~\sonar\cache
+          path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
@@ -62,6 +69,8 @@ jobs:
         run: dotnet restore ${{ env.SOLUTION_NAME }}
 
       - name: Begin Sonar analysis
+        id: sonar-begin
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.base_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -69,10 +78,10 @@ jobs:
           dotnet sonarscanner begin \
             /k:"magnett_automation" \
             /o:"lhpiney" \
-            /d:sonar.login="${{ secrets.SONAR_TOKEN }}" \
+            /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.cs.vscoveragexml.reportsPaths=coverage.xml
-          
+
       - name: Build
         run: dotnet build ${{ env.SOLUTION_NAME }} --configuration Release --no-restore
 
@@ -83,6 +92,8 @@ jobs:
           dotnet-coverage collect "dotnet test ${{ env.SOLUTION_NAME }} --configuration Release --no-build" -f xml -o "coverage.xml"
 
       - name: End Sonar analysis
+        # Runs even when build or tests fail, so the analysis is closed, but only if it was begun.
+        if: ${{ always() && steps.sonar-begin.outcome == 'success' }}
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: dotnet sonarscanner end /d:sonar.login="${{ secrets.SONAR_TOKEN }}"
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
