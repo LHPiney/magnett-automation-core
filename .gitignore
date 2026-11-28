@@ -447,3 +447,9 @@ $RECYCLE.BIN/
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+##
+## AI harness (personal, never committed)
+##
+CLAUDE.local.md
+.claude/settings.local.json
