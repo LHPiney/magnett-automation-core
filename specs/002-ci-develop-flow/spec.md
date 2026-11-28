@@ -63,3 +63,18 @@ Not applicable. No public API changes.
 
 ## Exceptions to the constitution
 - None
+
+## Changelog
+- 2026-11-28, approved: open questions resolved by the maintainer. Sonar analyses `develop`; `azure-pipelines.yml` removed. Plan approved with Sonar limited to `develop` and same-repository PRs, Pages triggers on `develop` and `main`, and action versions updated in this spec.
+- 2026-11-28, implementation deviations:
+  - The coverage exit-code fix in the plan was dropped. The flag `--return-target-code` does not exist in dotnet-coverage 18.12.0. AC-003 is verified by a throwaway failing test instead (see below).
+  - Added: the Pages build failed because `ruby/setup-ruby` reads the Gemfile at the repository root, while the Gemfile lives in `docs/`. The dependencies are now installed explicitly in `docs/`. This was needed for FR-004.
+  - Added: SonarCloud rule S8547 flagged Pages dependencies as not reproducible. `docs/Gemfile.lock` is committed and CI installs with `bundle install --frozen`.
+  - Changed: Ruby 3.1 is no longer available from Homebrew. Pages uses Ruby 3.3. Jekyll 4.3 fails on Ruby 3.4 without extra gems (`csv`, `base64`).
+  - Removed: the `libxml2` install from the coverage step. The package is not available on the current `ubuntu-latest` image.
+  - Operational: the previous `SONAR_TOKEN` was rejected by SonarCloud (HTTP 401). The maintainer generated a new token and updated the repository secret.
+- 2026-11-28, verification status when merged to `develop` (PR #46):
+  - Verified on PR #46: AC-002, AC-005, AC-007, AC-009. AC-003 verified with a throwaway PR that was closed without merging. Its failing test made the workflow fail at the test step.
+  - Pending after the merge to `develop`: AC-001 and AC-004 (push run and Sonar analysis on `develop`).
+  - Pending at the next merge to `main`: AC-006 (Pages deploy from `main`) and AC-008 (one run per SHA on a `develop` to `main` PR).
+  - Out of scope, still manual: NuGet publishing.

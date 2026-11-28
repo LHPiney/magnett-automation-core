@@ -55,8 +55,6 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "001-ai-harness", "001-ai-harness", "{461D386A-120F-4B2B-A372-D6C8AE4276BE}"
 	ProjectSection(SolutionItems) = preProject
 		specs\001-ai-harness\spec.md = specs\001-ai-harness\spec.md
-		specs\001-ai-harness\plan.md = specs\001-ai-harness\plan.md
-		specs\001-ai-harness\tasks.md = specs\001-ai-harness\tasks.md
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Claude", "Claude", "{6093F782-64EF-45E0-8833-3C24573E5791}"
@@ -104,8 +102,6 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "002-ci-develop-flow", "002-ci-develop-flow", "{35B68A89-0AAC-4933-93F5-4A213EC0B482}"
 	ProjectSection(SolutionItems) = preProject
 		specs\002-ci-develop-flow\spec.md = specs\002-ci-develop-flow\spec.md
-		specs\002-ci-develop-flow\plan.md = specs\002-ci-develop-flow\plan.md
-		specs\002-ci-develop-flow\tasks.md = specs\002-ci-develop-flow\tasks.md
 	EndProjectSection
 EndProject
 Global
