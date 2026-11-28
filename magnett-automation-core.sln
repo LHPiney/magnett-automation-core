@@ -37,7 +37,69 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Assets", "Assets", "{ED0998
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Magnett.Automation.Server.UnitTest", "test\Magnett.Automation.Server.UnitTest\Magnett.Automation.Server.UnitTest.csproj", "{FC4C1987-69D8-4C9A-A54B-288389FBCA94}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Harness", "Harness", "{19561A90-B94A-4C0F-8A48-F5CB53934140}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Specs", "Specs", "{04D845FB-265B-4C12-99B7-DB58B131FF10}"
+	ProjectSection(SolutionItems) = preProject
+		specs\README.md = specs\README.md
+		specs\constitution.md = specs\constitution.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "_templates", "_templates", "{3F17DCEF-9BE9-4A3A-AF31-16CD69E153B4}"
+	ProjectSection(SolutionItems) = preProject
+		specs\_templates\spec.md = specs\_templates\spec.md
+		specs\_templates\plan.md = specs\_templates\plan.md
+		specs\_templates\tasks.md = specs\_templates\tasks.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "001-ai-harness", "001-ai-harness", "{461D386A-120F-4B2B-A372-D6C8AE4276BE}"
+	ProjectSection(SolutionItems) = preProject
+		specs\001-ai-harness\spec.md = specs\001-ai-harness\spec.md
+		specs\001-ai-harness\plan.md = specs\001-ai-harness\plan.md
+		specs\001-ai-harness\tasks.md = specs\001-ai-harness\tasks.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Claude", "Claude", "{6093F782-64EF-45E0-8833-3C24573E5791}"
+	ProjectSection(SolutionItems) = preProject
+		CLAUDE.md = CLAUDE.md
+		.claude\settings.json = .claude\settings.json
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Rules", "Rules", "{F0EF7516-61C2-4BF8-89DB-7F2D5D6767FE}"
+	ProjectSection(SolutionItems) = preProject
+		.claude\rules\coding-standards.md = .claude\rules\coding-standards.md
+		.claude\rules\testing.md = .claude\rules\testing.md
+		.claude\rules\public-api-changes.md = .claude\rules\public-api-changes.md
+		.claude\rules\sdd.md = .claude\rules\sdd.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Agents", "Agents", "{339C1B87-E72D-43CA-B637-D0294E427C21}"
+	ProjectSection(SolutionItems) = preProject
+		.claude\agents\architect.md = .claude\agents\architect.md
+		.claude\agents\code-reviewer.md = .claude\agents\code-reviewer.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Skills", "Skills", "{F1B0F357-94D2-4E59-A20B-706C451EA533}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "spec-new", "spec-new", "{BA4343DA-5A8E-4EB1-8BA6-C25B48744601}"
+	ProjectSection(SolutionItems) = preProject
+		.claude\skills\spec-new\SKILL.md = .claude\skills\spec-new\SKILL.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "spec-plan", "spec-plan", "{47B99B4A-0571-46B7-B1B8-D9ADE74C8671}"
+	ProjectSection(SolutionItems) = preProject
+		.claude\skills\spec-plan\SKILL.md = .claude\skills\spec-plan\SKILL.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "spec-tasks", "spec-tasks", "{73B03211-A0F9-4DD6-B7B7-91728849C129}"
+	ProjectSection(SolutionItems) = preProject
+		.claude\skills\spec-tasks\SKILL.md = .claude\skills\spec-tasks\SKILL.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "verify", "verify", "{894E4C00-BBCD-4788-8904-88403392EFD5}"
+	ProjectSection(SolutionItems) = preProject
+		.claude\skills\verify\SKILL.md = .claude\skills\verify\SKILL.md
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -121,5 +183,16 @@ Global
 		{BED0A9B4-469F-461D-9669-A939A8E8903A} = {3EEE19B1-D894-4276-B6A7-A9138A2D8415}
 		{7927DDB3-21BE-4D5C-B09E-C62546DD7A09} = {36C5190A-9988-4732-B4C2-EC14AC30F22A}
 		{FC4C1987-69D8-4C9A-A54B-288389FBCA94} = {4D68F7D4-937B-4744-9A14-A0831BA0E4A2}
+		{04D845FB-265B-4C12-99B7-DB58B131FF10} = {19561A90-B94A-4C0F-8A48-F5CB53934140}
+		{6093F782-64EF-45E0-8833-3C24573E5791} = {19561A90-B94A-4C0F-8A48-F5CB53934140}
+		{F0EF7516-61C2-4BF8-89DB-7F2D5D6767FE} = {6093F782-64EF-45E0-8833-3C24573E5791}
+		{339C1B87-E72D-43CA-B637-D0294E427C21} = {6093F782-64EF-45E0-8833-3C24573E5791}
+		{F1B0F357-94D2-4E59-A20B-706C451EA533} = {6093F782-64EF-45E0-8833-3C24573E5791}
+		{BA4343DA-5A8E-4EB1-8BA6-C25B48744601} = {F1B0F357-94D2-4E59-A20B-706C451EA533}
+		{47B99B4A-0571-46B7-B1B8-D9ADE74C8671} = {F1B0F357-94D2-4E59-A20B-706C451EA533}
+		{73B03211-A0F9-4DD6-B7B7-91728849C129} = {F1B0F357-94D2-4E59-A20B-706C451EA533}
+		{894E4C00-BBCD-4788-8904-88403392EFD5} = {F1B0F357-94D2-4E59-A20B-706C451EA533}
+		{3F17DCEF-9BE9-4A3A-AF31-16CD69E153B4} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{461D386A-120F-4B2B-A372-D6C8AE4276BE} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 	EndGlobalSection
 EndGlobal

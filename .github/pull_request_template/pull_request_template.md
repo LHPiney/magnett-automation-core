@@ -3,6 +3,11 @@
 **What does this PR do?**
 A clear and concise description of what this pull request accomplishes.
 
+## 📐 Specification
+
+- [ ] Spec folder: `specs/NNN-short-name/` (or trivial change, exempt per `specs/constitution.md` section 6)
+- [ ] Spec and plan approved before implementation
+
 ## 🔗 Related Issues
 
 **Fixes/Closes:**
