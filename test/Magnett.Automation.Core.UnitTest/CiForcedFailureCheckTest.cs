@@ -8,6 +8,6 @@ public class CiForcedFailureCheckTest
     [Fact]
     public void ForcedFailure_ShouldMakeWorkflowFail()
     {
-        Assert.Fail("Forced failure to verify that CI turns red. Do not merge.");
+        Assert.True(false, "Forced failure to verify that CI turns red. Do not merge.");
     }
 }
