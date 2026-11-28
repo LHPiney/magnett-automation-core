@@ -25,12 +25,21 @@ We have structured issue templates to help you provide the right information:
 
 ### Code Contributions
 - Fork the repository
-- Create a feature branch from `main`
+- Create a feature branch from `develop` (`feature/NNN-short-name`)
+- For non-trivial changes, write a spec first (see [Spec-Driven Development](specs/README.md))
 - Make your changes
 - Add tests for new functionality
 - Ensure all tests pass
 - Use the [Pull Request template](.github/pull_request_template/pull_request_template.md)
-- Submit a pull request
+- Submit a pull request to `develop`
+
+### Spec-Driven Development
+Non-trivial changes follow spec, plan, tasks, then implementation. The spec and plan
+are reviewed before code is written. The principles are in [`specs/constitution.md`](specs/constitution.md).
+Trivial changes (typos, one-line fixes) do not need a spec; say so in the pull request.
+
+AI-assisted contributors can use the project skills in `.claude/skills/`.
+The shared project memory is [`CLAUDE.md`](CLAUDE.md).
 
 ## 🛠️ Development Setup
 
