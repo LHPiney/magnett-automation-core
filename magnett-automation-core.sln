@@ -101,6 +101,13 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "verify", "verify", "{894E4C
 		.claude\skills\verify\SKILL.md = .claude\skills\verify\SKILL.md
 	EndProjectSection
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "002-ci-develop-flow", "002-ci-develop-flow", "{35B68A89-0AAC-4933-93F5-4A213EC0B482}"
+	ProjectSection(SolutionItems) = preProject
+		specs\002-ci-develop-flow\spec.md = specs\002-ci-develop-flow\spec.md
+		specs\002-ci-develop-flow\plan.md = specs\002-ci-develop-flow\plan.md
+		specs\002-ci-develop-flow\tasks.md = specs\002-ci-develop-flow\tasks.md
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -194,5 +201,6 @@ Global
 		{894E4C00-BBCD-4788-8904-88403392EFD5} = {F1B0F357-94D2-4E59-A20B-706C451EA533}
 		{3F17DCEF-9BE9-4A3A-AF31-16CD69E153B4} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 		{461D386A-120F-4B2B-A372-D6C8AE4276BE} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{35B68A89-0AAC-4933-93F5-4A213EC0B482} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 	EndGlobalSection
 EndGlobal
