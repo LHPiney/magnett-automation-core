@@ -26,8 +26,11 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.1'
-          bundler-cache: true
-          cache-version: 0
+
+      - name: Install Jekyll dependencies
+        # The Gemfile lives in docs/, so bundler-cache at the repository root does not install it.
+        working-directory: docs
+        run: bundle install
 
       - name: Setup Pages
         id: pages
