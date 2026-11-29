@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading.Tasks;
 using Moq;
 using Xunit;
 
@@ -50,5 +51,23 @@ public class FlowRunnerTest
             
         Assert.NotNull(instance);
         Assert.IsAssignableFrom<IFlowRunner>(instance);
+    }
+
+    [Fact]
+    public async Task Start_WhenStartNodeKeyGiven_ExecutesThatNodeFirst()
+    {
+        var eventBus = new Mock<IEventBus>();
+        var definition = new Mock<IFlowDefinition>();
+        definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
+        definition.Setup(mock => mock.GetNode(InitialNodeKey))
+            .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
+        definition.Setup(mock => mock.GetNode(SecondNodeKey))
+            .Returns(NodeDefinition.Create<NodeFake>(SecondNodeKey));
+        var runner = FlowRunner.Create(definition.Object, Context.Create(eventBus.Object), SecondNodeKey);
+
+        await runner.Start();
+
+        definition.Verify(mock => mock.GetNode(InitialNodeKey), Times.Never);
+        definition.Verify(mock => mock.GetNode(SecondNodeKey), Times.AtLeastOnce);
     }
 }

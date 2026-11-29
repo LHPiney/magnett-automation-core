@@ -85,4 +85,15 @@ public class FlowTest
         Assert.NotNull(response);
         Assert.Equal(code, response.Code);
     }       
+
+    [Fact]
+    public void Create_WhenIdGiven_KeepsId()
+    {
+        var id = Guid.NewGuid();
+        var flowRunner = new Mock<IFlowRunner>();
+
+        var instance = Flow.Create(id, flowRunner.Object);
+
+        Assert.Equal(id, instance.Id);
+    }
 }
