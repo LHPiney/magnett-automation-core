@@ -6,12 +6,16 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
+using Magnett.Automation.Core.StateMachines.Exceptions;
+using Magnett.Automation.Core.StateMachines.Implementations;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 using Magnett.Automation.Server.Events;
 using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Repositories.Implementations;
+using Magnett.Automation.Server.Snapshots;
+using Magnett.Automation.Server.Snapshots.Implementations;
 using Microsoft.Extensions.Logging;
 
 
@@ -21,6 +25,7 @@ namespace Magnett.Automation.Server.Implementations;
 /// Vault for managing workflow definitions and instances.
 /// Inherits from EventEmitterEntity to provide event emission capabilities.
 /// Use EmitEventAsync&lt;TEvent&gt; to emit events for state changes and operations.
+/// The vault keeps no state machine in memory: each state change builds a transient machine.
 /// </summary>
 public class FlowVault(
     IFlowDefinitionRegistry definitionRegistry,
@@ -40,7 +45,7 @@ public class FlowVault(
         }
 
         var result = await _definitionRegistry.GetAsync(key, version, ct);
-        
+
         if (result.IsSuccess)
         {
             await EmitEventAsync(
@@ -71,7 +76,7 @@ public class FlowVault(
                     registerResult.ErrorMessage ?? "Failed to publish definition",
                     registerResult.Exception),
                 ct);
-            
+
             return Result<int>.Failure(registerResult.ErrorMessage ?? "Failed to publish definition", registerResult.Exception);
         }
 
@@ -106,19 +111,13 @@ public class FlowVault(
                     definitionResult.ErrorMessage ?? "Failed to get definition",
                     definitionResult.Exception),
                 ct);
-            
+
             return Result<IFlow>.Failure(definitionResult.ErrorMessage ?? "Failed to get definition", definitionResult.Exception);
         }
 
         var definition = definitionResult.Value!;
-        
-        var flowRunnerLogger = _logger is ILogger<FlowRunner> flowRunnerTypedLogger
-            ? flowRunnerTypedLogger
-            : Microsoft.Extensions.Logging.LoggerFactory
-                .Create(builder => builder.AddConsole())
-                .CreateLogger<FlowRunner>();
-        
-        var flowRunner = FlowRunner.Create(definition, initialContext, EventBus!, flowRunnerLogger);
+
+        var flowRunner = FlowRunner.Create(definition, initialContext, EventBus, _logger);
         var flow = Flow.Create(flowRunner);
 
         var saveResult = await _repository.SaveAsync(flow, FlowState.Running, ct);
@@ -130,7 +129,7 @@ public class FlowVault(
                     saveResult.ErrorMessage ?? "Failed to save flow instance",
                     saveResult.Exception),
                 ct);
-            
+
             return Result<IFlow>.Failure(saveResult.ErrorMessage ?? "Failed to save flow instance", saveResult.Exception);
         }
 
@@ -149,7 +148,7 @@ public class FlowVault(
     public async Task<Result<IFlow>> GetInstanceAsync(Guid id, CancellationToken ct)
     {
         var result = await _repository.GetAsync(id, ct);
-        
+
         if (result.IsSuccess)
         {
             await EmitEventAsync(
@@ -167,7 +166,7 @@ public class FlowVault(
         return await _repository.GetByStateAsync(FlowState.Running, ct);
     }
 
-    public async Task<Result> SaveInstanceAsync(IFlow flow, CancellationToken ct)
+    public async Task<Result> SaveInstanceAsync(IFlow flow, FlowState state, CancellationToken ct)
     {
         if (flow == null)
         {
@@ -186,7 +185,7 @@ public class FlowVault(
         }
 
         var stateResult = await _repository.GetStateAsync(flow.Id, ct);
-        if (stateResult.IsFailure)
+        if (stateResult.IsFailure || stateResult.Value is not { } storedState)
         {
             await EmitEventAsync(
                 FlowInstanceSaveFailedEvent.Create(
@@ -194,11 +193,17 @@ public class FlowVault(
                     stateResult.ErrorMessage ?? "Failed to get flow state",
                     stateResult.Exception),
                 ct);
-            
+
             return Result.Failure(stateResult.ErrorMessage ?? "Failed to get flow state", stateResult.Exception);
         }
 
-        var saveResult = await _repository.SaveAsync(flow, stateResult.Value, ct);
+        var transitionResult = await ValidateTransitionAsync(storedState, state);
+        if (transitionResult.IsFailure)
+        {
+            return transitionResult;
+        }
+
+        var saveResult = await _repository.SaveAsync(flow, state, ct);
         if (saveResult.IsFailure)
         {
             await EmitEventAsync(
@@ -207,113 +212,136 @@ public class FlowVault(
                     saveResult.ErrorMessage ?? "Failed to save flow instance",
                     saveResult.Exception),
                 ct);
-            
+
             return Result.Failure(saveResult.ErrorMessage ?? "Failed to save flow instance", saveResult.Exception);
+        }
+
+        if (state != storedState)
+        {
+            await EmitStateChangedEventsAsync(flow.Id, storedState, state, ct);
         }
 
         await EmitEventAsync(
             FlowInstanceSavedEvent.Create(
                 flow.Id,
-                stateResult.Value.Name,
+                state.Name,
                 DateTime.UtcNow),
             ct);
 
-        _logger.LogDebug("Saved workflow instance {FlowId}", flow.Id);
+        _logger.LogDebug("Saved workflow instance {FlowId} in state {State}", flow.Id, state.Name);
 
         return Result.Success();
     }
 
-    public async Task<Result> PauseInstanceAsync(Guid id, CancellationToken ct)
+    public async Task<Result<IFlow>> RestoreInstanceAsync(FlowSnapshot snapshot, CancellationToken ct)
     {
-        var existsResult = await _repository.ExistsAsync(id, ct);
-        if (existsResult.IsFailure || !existsResult.Value)
+        if (snapshot == null)
         {
-            return Result.Failure($"Flow instance with id '{id}' not found");
+            return Result<IFlow>.Failure("Snapshot cannot be null");
         }
 
-        var stateResult = await _repository.GetStateAsync(id, ct);
-        if (stateResult.IsFailure)
+        if (snapshot.State == FlowState.Completed || snapshot.State == FlowState.Failed)
         {
-            return Result.Failure(stateResult.ErrorMessage ?? "Failed to get flow state", stateResult.Exception);
+            return Result<IFlow>.Failure($"Flow instance '{snapshot.InstanceId}' is {snapshot.State.Name} and cannot be restored");
         }
 
-        if (stateResult.Value == FlowState.Paused)
+        if (snapshot.CurrentNode is not { } currentNodeName)
+        {
+            return Result<IFlow>.Failure($"Snapshot of flow instance '{snapshot.InstanceId}' has no current node");
+        }
+
+        var definitionResult = await _definitionRegistry.GetAsync(snapshot.DefinitionKey, snapshot.DefinitionVersion, ct);
+        if (definitionResult.IsFailure || definitionResult.Value is not { } definition)
+        {
+            return Result<IFlow>.Failure(definitionResult.ErrorMessage ?? "Failed to get definition", definitionResult.Exception);
+        }
+
+        var currentNodeKey = CommonNamedKey.Create(currentNodeName);
+        if (!definition.HasNode(currentNodeKey))
+        {
+            return Result<IFlow>.Failure(
+                $"Node '{currentNodeName}' is not in definition '{snapshot.DefinitionKey}' version {snapshot.DefinitionVersion}");
+        }
+
+        var contextResult = new FlowSnapshotRestorer().Restore(snapshot);
+        if (contextResult.IsFailure || contextResult.Value is not { } context)
+        {
+            return Result<IFlow>.Failure(contextResult.ErrorMessage ?? "Failed to restore context", contextResult.Exception);
+        }
+
+        var flowRunner = FlowRunner.Create(definition, context, currentNodeKey, EventBus, _logger);
+        var flow = Flow.Create(snapshot.InstanceId, flowRunner);
+
+        var saveResult = await _repository.SaveAsync(flow, snapshot.State, ct);
+        if (saveResult.IsFailure)
+        {
+            await EmitEventAsync(
+                FlowInstanceSaveFailedEvent.Create(
+                    snapshot.InstanceId,
+                    saveResult.ErrorMessage ?? "Failed to save restored flow instance",
+                    saveResult.Exception),
+                ct);
+
+            return Result<IFlow>.Failure(saveResult.ErrorMessage ?? "Failed to save restored flow instance", saveResult.Exception);
+        }
+
+        _logger.LogInformation("Restored workflow instance {FlowId} at node {NodeKey}", flow.Id, currentNodeName);
+
+        return Result<IFlow>.Success(flow);
+    }
+
+    /// <summary>
+    /// Checks a move from the stored state to the requested state with a transient machine.
+    /// Saving the stored state again is always allowed and needs no action.
+    /// </summary>
+    private async Task<Result> ValidateTransitionAsync(FlowState from, FlowState to)
+    {
+        if (from == to)
         {
             return Result.Success();
         }
 
-        var previousStateName = stateResult.Value.Name;
-
-        var updateResult = await _repository.UpdateStateAsync(id, FlowState.Paused, ct);
-        if (updateResult.IsFailure)
+        if (!FlowStateTransitions.TryGetAction(from, to, out var action))
         {
-            return Result.Failure(updateResult.ErrorMessage ?? "Failed to pause flow instance", updateResult.Exception);
+            return Result.Failure($"Transition from {from.Name} to {to.Name} is not allowed");
         }
 
-        await EmitEventAsync(
-            FlowInstancePausedEvent.Create(
-                id,
-                DateTime.UtcNow),
-            ct);
-
-        await EmitEventAsync(
-            FlowInstanceStateChangedEvent.Create(
-                id,
-                previousStateName,
-                FlowState.Paused.Name,
-                DateTime.UtcNow),
-            ct);
-
-        _logger.LogInformation("Paused workflow instance {FlowId}", id);
-
-        return Result.Success();
+        try
+        {
+            var machine = await Machine.CreateAsync(FlowStateTransitions.Definition, CommonNamedKey.Create(from.Name), EventBus);
+            await machine.DispatchAsync(action);
+            return Result.Success();
+        }
+        catch (Exception exception) when (exception is StateNotFoundException or ActionNotFoundException)
+        {
+            return Result.Failure(exception.Message, exception);
+        }
     }
 
-    public async Task<Result> ResumeInstanceAsync(Guid id, CancellationToken ct)
+    private async Task EmitStateChangedEventsAsync(Guid flowId, FlowState from, FlowState to, CancellationToken ct)
     {
-        var existsResult = await _repository.ExistsAsync(id, ct);
-        if (existsResult.IsFailure || !existsResult.Value)
+        if (to == FlowState.Paused)
         {
-            return Result.Failure($"Flow instance with id '{id}' not found");
+            await EmitEventAsync(FlowInstancePausedEvent.Create(flowId, DateTime.UtcNow), ct);
         }
-
-        var stateResult = await _repository.GetStateAsync(id, ct);
-        if (stateResult.IsFailure)
+        else if (to == FlowState.Running)
         {
-            return Result.Failure(stateResult.ErrorMessage ?? "Failed to get flow state", stateResult.Exception);
+            await EmitEventAsync(FlowInstanceResumedEvent.Create(flowId, DateTime.UtcNow), ct);
         }
-
-        var currentState = stateResult.Value;
-        if (currentState != FlowState.Paused)
+        else if (to == FlowState.Completed)
         {
-            return Result.Failure($"Flow instance with id '{id}' is not paused. Current state: {currentState.Name}");
+            await EmitEventAsync(FlowInstanceCompletedEvent.Create(flowId, DateTime.UtcNow, success: true), ct);
         }
-
-        var previousStateName = FlowState.Paused.Name;
-
-        var updateResult = await _repository.UpdateStateAsync(id, FlowState.Running, ct);
-        if (updateResult.IsFailure)
+        else if (to == FlowState.Failed)
         {
-            return Result.Failure(updateResult.ErrorMessage ?? "Failed to resume flow instance", updateResult.Exception);
+            await EmitEventAsync(
+                FlowInstanceFailedEvent.Create(flowId, "Flow instance reported as failed by the orchestrator"),
+                ct);
         }
 
         await EmitEventAsync(
-            FlowInstanceResumedEvent.Create(
-                id,
-                DateTime.UtcNow),
+            FlowInstanceStateChangedEvent.Create(flowId, from.Name, to.Name, DateTime.UtcNow),
             ct);
-
-        await EmitEventAsync(
-            FlowInstanceStateChangedEvent.Create(
-                id,
-                previousStateName,
-                FlowState.Running.Name,
-                DateTime.UtcNow),
-            ct);
-
-        _logger.LogInformation("Resumed workflow instance {FlowId}", id);
-
-        return Result.Success();
     }
 
     public static FlowVault Create(
@@ -334,4 +362,3 @@ public class FlowVault(
         return new FlowVault(definitionRegistry, repository, eventBus, logger);
     }
 }
-
