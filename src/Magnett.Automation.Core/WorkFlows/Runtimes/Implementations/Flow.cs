@@ -1,4 +1,5 @@
 ﻿using System.Threading;
+using Magnett.Automation.Core.Commons;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 
@@ -23,6 +24,21 @@ public class Flow : IFlow
     {
         return await _flowRunner.Start(cancellationToken);
     }
+
+    /// <inheritdoc cref="IFlow.Pause"/>
+    public Result Pause()
+    {
+        return _flowRunner.RequestPause();
+    }
+
+    /// <inheritdoc cref="IFlow.Resume"/>
+    public Result Resume()
+    {
+        return _flowRunner.Resume();
+    }
+
+    /// <inheritdoc cref="IFlow.CurrentNodeKey"/>
+    public CommonNamedKey? CurrentNodeKey => _flowRunner.CurrentNodeKey;
 
     #endregion  
         

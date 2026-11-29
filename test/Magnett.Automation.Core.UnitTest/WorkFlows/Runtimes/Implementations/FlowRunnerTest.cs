@@ -70,4 +70,90 @@ public class FlowRunnerTest
         definition.Verify(mock => mock.GetNode(InitialNodeKey), Times.Never);
         definition.Verify(mock => mock.GetNode(SecondNodeKey), Times.AtLeastOnce);
     }
+
+    [Fact]
+    public async Task Start_WhenPauseRequestedDuringNode_FinishesNodeAndExitsPaused()
+    {
+        // AC-003: the running node finishes, and the next node does not start.
+        var eventBus = new Mock<IEventBus>();
+        var definition = new Mock<IFlowDefinition>();
+        definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
+        definition.Setup(mock => mock.GetNode(InitialNodeKey))
+            .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
+        var runner = FlowRunner.Create(definition.Object, Context.Create(eventBus.Object));
+
+        // The lookup of the next node runs after the first node has finished.
+        definition.Setup(mock => mock.GetNode(InitialNodeKey, It.IsAny<string>()))
+            .Callback(() => runner.RequestPause())
+            .Returns(NodeDefinition.Create<NodeFake>(SecondNodeKey));
+
+        var exit = await runner.Start();
+
+        Assert.Equal(ExitState.Paused, exit.State);
+        Assert.Equal(SecondNodeKey.Name, exit.Code);
+    }
+
+    [Fact]
+    public async Task Resume_WhenPaused_RunsPendingNodeFirstWithoutRepeatingNode()
+    {
+        // AC-004: the pending node runs first after resume, and the finished node does not run again.
+        var eventBus = new Mock<IEventBus>();
+        var definition = new Mock<IFlowDefinition>();
+        definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
+        definition.Setup(mock => mock.GetNode(InitialNodeKey))
+            .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
+        var runner = FlowRunner.Create(definition.Object, Context.Create(eventBus.Object));
+        definition.Setup(mock => mock.GetNode(InitialNodeKey, It.IsAny<string>()))
+            .Callback(() => runner.RequestPause())
+            .Returns(NodeDefinition.Create<NodeFake>(SecondNodeKey));
+        var paused = await runner.Start();
+
+        var resumed = runner.Resume();
+        var exit = await runner.Start();
+
+        Assert.Equal(ExitState.Paused, paused.State);
+        Assert.True(resumed.IsSuccess);
+        Assert.Equal(ExitState.Completed, exit.State);
+        definition.Verify(mock => mock.GetNode(InitialNodeKey, It.IsAny<string>()), Times.Once);
+        definition.Verify(mock => mock.GetNode(SecondNodeKey, It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Start_WhenPauseRequestedBeforeRun_ReturnsPausedWithoutRunningNode()
+    {
+        // AC-015: no node runs. The lookup for the next node is only reached after a node runs,
+        // so its absence proves the initial node did not execute.
+        var eventBus = new Mock<IEventBus>();
+        var definition = new Mock<IFlowDefinition>();
+        definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
+        definition.Setup(mock => mock.GetNode(InitialNodeKey))
+            .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
+        var runner = FlowRunner.Create(definition.Object, Context.Create(eventBus.Object));
+        runner.RequestPause();
+
+        var exit = await runner.Start();
+
+        Assert.Equal(ExitState.Paused, exit.State);
+        Assert.Equal(InitialNodeKey.Name, exit.Code);
+        definition.Verify(mock => mock.GetNode(InitialNodeKey, It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public void Resume_WhenCalledTwice_SecondCallReturnsFailure()
+    {
+        // AC-010: the pause request is cleared by the first Resume.
+        var eventBus = new Mock<IEventBus>();
+        var definition = new Mock<IFlowDefinition>();
+        definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
+        definition.Setup(mock => mock.GetNode(InitialNodeKey))
+            .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
+        var runner = FlowRunner.Create(definition.Object, Context.Create(eventBus.Object));
+        runner.RequestPause();
+
+        var first = runner.Resume();
+        var second = runner.Resume();
+
+        Assert.True(first.IsSuccess);
+        Assert.True(second.IsFailure);
+    }
 }

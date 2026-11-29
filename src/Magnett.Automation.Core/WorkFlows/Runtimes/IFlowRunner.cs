@@ -13,4 +13,18 @@ public interface IFlowRunner
     /// Key of the node that runs next, or null when the flow has finished.
     /// </summary>
     public CommonNamedKey? CurrentNodeKey { get; }
+
+    /// <summary>
+    /// Requests a pause. The node that is running finishes, and the next node does not start.
+    /// The request stays set until <see cref="Resume"/> is called. Calling it again changes nothing.
+    /// </summary>
+    /// <returns>A successful result. This call always succeeds.</returns>
+    public Result RequestPause();
+
+    /// <summary>
+    /// Clears the pause request, so the next <see cref="Start"/> runs the pending node first.
+    /// It does not run any node by itself.
+    /// </summary>
+    /// <returns>A failure when no pause request is set.</returns>
+    public Result Resume();
 }

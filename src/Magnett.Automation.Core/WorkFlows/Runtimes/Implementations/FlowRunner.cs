@@ -27,6 +27,9 @@ public sealed class FlowRunner : FlowRunnerBase
             
         while (true)
         {
+            // The pending node is kept in NodeToRun, so Resume followed by Start runs it first.
+            if (IsPauseRequested) return NodeExit.Paused(nodeToRun.Key.Name);
+
             var nodeExit = await ExecuteNodeAsync(nodeToRun, cancellationToken);
             NodeToRun = NextNode(nodeToRun, nodeExit);
 

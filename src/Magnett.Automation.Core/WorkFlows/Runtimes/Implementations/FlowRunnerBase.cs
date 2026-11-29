@@ -1,5 +1,6 @@
 ﻿using System.Linq;
 using System.Threading;
+using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
 using Magnett.Automation.Core.WorkFlows.Definitions;
@@ -11,6 +12,8 @@ namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 public abstract class FlowRunnerBase : IFlowRunner
 {
     private readonly EventCollection _events = [];
+    // 0 when no pause is requested, 1 when one is. Changed with Interlocked, read with Volatile.
+    private int _pauseRequested;
     protected IFlowDefinition Definition { get; }
     protected INodeBase? NodeToRun { get; set; }
     /// <inheritdoc cref="IFlowRunner.CurrentNodeKey"/>
@@ -76,6 +79,29 @@ public abstract class FlowRunnerBase : IFlowRunner
     }
 
     public Context Context { get; }
+
+    /// <summary>
+    /// True while a pause request is set. Read with volatile semantics, so a request made on another
+    /// thread is seen before the next node starts.
+    /// </summary>
+    protected bool IsPauseRequested => Volatile.Read(ref _pauseRequested) == 1;
+
+    /// <inheritdoc cref="IFlowRunner.RequestPause"/>
+    public Result RequestPause()
+    {
+        Interlocked.Exchange(ref _pauseRequested, 1);
+        return Result.Success();
+    }
+
+    /// <inheritdoc cref="IFlowRunner.Resume"/>
+    public Result Resume()
+    {
+        var wasRequested = Interlocked.CompareExchange(ref _pauseRequested, 0, 1) == 1;
+
+        return wasRequested
+            ? Result.Success()
+            : Result.Failure("There is no pause request to resume.");
+    }
 
     protected async Task<NodeExit> ExecuteNodeAsync(INodeBase node, CancellationToken cancellationToken = default)
     {

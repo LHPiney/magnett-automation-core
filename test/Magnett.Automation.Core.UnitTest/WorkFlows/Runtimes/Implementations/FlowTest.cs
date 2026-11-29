@@ -1,8 +1,12 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Events;
+using Magnett.Automation.Core.UnitTest.WorkFlows.Fakes;
+using Magnett.Automation.Core.WorkFlows.Definitions;
+using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 using Moq;
@@ -95,5 +99,48 @@ public class FlowTest
         var instance = Flow.Create(id, flowRunner.Object);
 
         Assert.Equal(id, instance.Id);
+    }
+
+    [Fact]
+    public void Resume_WhenNoMarkSet_ReturnsFailure()
+    {
+        // AC-010: Resume fails when no pause request is set.
+        var eventBus = new Mock<IEventBus>();
+        var initialNodeKey = CommonNamedKey.Create("InitialNode");
+        var definition = new Mock<IFlowDefinition>();
+        definition.Setup(mock => mock.InitialNode).Returns(initialNodeKey);
+        definition.Setup(mock => mock.GetNode(initialNodeKey))
+            .Returns(NodeDefinition.Create<NodeFake>(initialNodeKey));
+        var flow = Flow.Create(FlowRunner.Create(definition.Object, Context.Create(eventBus.Object)));
+
+        var result = flow.Resume();
+
+        Assert.True(result.IsFailure);
+    }
+
+    [Fact]
+    public void Pause_WhenCalled_RequestsPauseOnRunner()
+    {
+        var flowRunner = new Mock<IFlowRunner>();
+        flowRunner.Setup(mock => mock.RequestPause()).Returns(Result.Success());
+        var flow = Flow.Create(flowRunner.Object);
+
+        var result = flow.Pause();
+
+        Assert.True(result.IsSuccess);
+        flowRunner.Verify(mock => mock.RequestPause(), Times.Once);
+    }
+
+    [Fact]
+    public void CurrentNodeKey_WhenRunnerAtNode_ReturnsRunnerKey()
+    {
+        var nodeKey = CommonNamedKey.Create("CurrentNode");
+        var flowRunner = new Mock<IFlowRunner>();
+        flowRunner.SetupGet(mock => mock.CurrentNodeKey).Returns(nodeKey);
+        var flow = Flow.Create(flowRunner.Object);
+
+        var currentNodeKey = flow.CurrentNodeKey;
+
+        Assert.Equal(nodeKey, currentNodeKey);
     }
 }
