@@ -266,6 +266,7 @@ The runner keeps two separate marks. They are never the same flag.
       callers (P2-9).
 
 ## Changelog
+- 2026-11-29: implementation decisions recorded during T-026. (1) Saving the stored state again writes it and emits FlowInstanceSavedEvent: the existing vault events tests require it, so "no-op" means no state change, not no write. (2) RestoreInstanceAsync emits FlowInstanceSaveFailedEvent when its store fails, for consistency with FR-010. (3) An invalid transition returns a Result failure and emits no event. Status is unchanged; the author decides whether these need a new approval.
 - 2026-11-29: plan 003.2 approved by the author, with D1 removed. No started-paused mark is kept: a restored paused instance has no pause request, so `Run` runs its pending node. D2 to D5 accepted. Updated: FR-009, AC-009, the restore bullets and the decisions.
 - 2026-11-29: second architect check. Decided: `Run` keeps `Task<NodeExit>`, so a finished snapshot is rejected at restore (AC-014). `Resume` clears both marks. The `FlowRunner.Create` start-key overload is breaking only. Item 4 states its real reason. `Pause` and `RequestPause` always succeed; `Resume` fails when neither mark is set. `ExitState` is an existing Core type (the reviewer reported it missing; it is in `WorkFlows/Runtimes/ExitState.cs`). A transient `Machine` is created per call. AC-016 covers the logger (NFR-002). Status is `reviewed` after this check.
 - 2026-11-29: P2-7 decided as `Result` (not an exception). P2-3 decided as two separate
