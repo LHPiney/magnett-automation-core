@@ -13,7 +13,7 @@ public class FlowRunnerBaseFake(
     IFlowDefinition definition,
     Context context,
     IEventBus eventBus,
-    ILogger<FlowRunnerBaseFake> logger) : FlowRunnerBase(definition, context, eventBus, logger)
+    ILogger logger) : FlowRunnerBase(definition, context, eventBus, logger)
 {
     public override async Task<NodeExit> Start(CancellationToken cancellationToken = default)
     {

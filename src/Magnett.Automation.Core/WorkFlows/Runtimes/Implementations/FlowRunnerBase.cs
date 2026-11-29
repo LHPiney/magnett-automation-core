@@ -23,24 +23,40 @@ public abstract class FlowRunnerBase : IFlowRunner
         .ToList()
         .AsReadOnly();
 
+    /// <summary>
+    /// Initializes the runner so that its first execution starts at <paramref name="startNodeKey"/>
+    /// when given, or at <see cref="IFlowDefinition.InitialNode"/> otherwise.
+    /// </summary>
+    /// <param name="definition">The flow definition to execute. Must not be null.</param>
+    /// <param name="context">The context shared by the nodes of the flow. Must not be null.</param>
+    /// <param name="eventBus">Optional event bus used to publish workflow events. Can be null.</param>
+    /// <param name="logger">The logger used by the runner. Must not be null.</param>
+    /// <param name="startNodeKey">
+    /// Optional key of the node to run first. When null, the definition's initial node is used.
+    /// The definition is not asked for its initial node when this value is given.
+    /// </param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="definition"/>, <paramref name="context"/> or <paramref name="logger"/> is null.
+    /// </exception>
     protected FlowRunnerBase(
-        IFlowDefinition definition, 
-        Context context, 
+        IFlowDefinition definition,
+        Context context,
         IEventBus? eventBus,
-        ILogger<FlowRunnerBase> logger)
+        ILogger logger,
+        CommonNamedKey? startNodeKey = null)
     {
-        Definition = definition 
+        Definition = definition
                      ?? throw new ArgumentNullException(nameof(definition));
 
-        Context = context 
+        Context = context
                       ?? throw new  ArgumentNullException(nameof(context));
 
         EventBus = eventBus;
 
         Logger = logger
                  ?? throw new ArgumentNullException(nameof(logger));
-        
-        NodeToRun = InflateNodeDefinition(Definition.InitialNode);
+
+        NodeToRun = InflateNodeDefinition(startNodeKey ?? Definition.InitialNode);
     }
 
     private INodeBase InflateNodeDefinition(CommonNamedKey nodeName)
