@@ -10,7 +10,7 @@ public class Flow : IFlow
     private Flow(Guid id, IFlowRunner flowRunner)
     {
         Id = id;
-        _flowRunner = flowRunner
+        _flowRunner = flowRunner 
                       ?? throw new ArgumentNullException(nameof(flowRunner));
     }
 

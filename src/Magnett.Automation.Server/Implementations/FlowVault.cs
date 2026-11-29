@@ -45,7 +45,7 @@ public class FlowVault(
         }
 
         var result = await _definitionRegistry.GetAsync(key, version, ct);
-
+        
         if (result.IsSuccess)
         {
             await EmitEventAsync(
@@ -76,7 +76,7 @@ public class FlowVault(
                     registerResult.ErrorMessage ?? "Failed to publish definition",
                     registerResult.Exception),
                 ct);
-
+            
             return Result<int>.Failure(registerResult.ErrorMessage ?? "Failed to publish definition", registerResult.Exception);
         }
 
@@ -111,12 +111,12 @@ public class FlowVault(
                     definitionResult.ErrorMessage ?? "Failed to get definition",
                     definitionResult.Exception),
                 ct);
-
+            
             return Result<IFlow>.Failure(definitionResult.ErrorMessage ?? "Failed to get definition", definitionResult.Exception);
         }
 
         var definition = definitionResult.Value!;
-
+        
         var flowRunner = FlowRunner.Create(definition, initialContext, EventBus, _logger);
         var flow = Flow.Create(flowRunner);
 
@@ -129,7 +129,7 @@ public class FlowVault(
                     saveResult.ErrorMessage ?? "Failed to save flow instance",
                     saveResult.Exception),
                 ct);
-
+            
             return Result<IFlow>.Failure(saveResult.ErrorMessage ?? "Failed to save flow instance", saveResult.Exception);
         }
 
@@ -148,7 +148,7 @@ public class FlowVault(
     public async Task<Result<IFlow>> GetInstanceAsync(Guid id, CancellationToken ct)
     {
         var result = await _repository.GetAsync(id, ct);
-
+        
         if (result.IsSuccess)
         {
             await EmitEventAsync(
@@ -195,7 +195,7 @@ public class FlowVault(
                     stateResult.ErrorMessage ?? "Failed to get flow state",
                     stateResult.Exception),
                 ct);
-
+            
             return Result.Failure(stateResult.ErrorMessage ?? "Failed to get flow state", stateResult.Exception);
         }
 
@@ -214,7 +214,7 @@ public class FlowVault(
                     saveResult.ErrorMessage ?? "Failed to save flow instance",
                     saveResult.Exception),
                 ct);
-
+            
             return Result.Failure(saveResult.ErrorMessage ?? "Failed to save flow instance", saveResult.Exception);
         }
 

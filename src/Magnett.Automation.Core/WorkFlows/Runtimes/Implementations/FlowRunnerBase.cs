@@ -42,23 +42,23 @@ public abstract class FlowRunnerBase : IFlowRunner
     /// <paramref name="definition"/>, <paramref name="context"/> or <paramref name="logger"/> is null.
     /// </exception>
     protected FlowRunnerBase(
-        IFlowDefinition definition,
-        Context context,
+        IFlowDefinition definition, 
+        Context context, 
         IEventBus? eventBus,
         ILogger logger,
         CommonNamedKey? startNodeKey = null)
     {
-        Definition = definition
+        Definition = definition 
                      ?? throw new ArgumentNullException(nameof(definition));
 
-        Context = context
+        Context = context 
                       ?? throw new  ArgumentNullException(nameof(context));
 
         EventBus = eventBus;
 
         Logger = logger
                  ?? throw new ArgumentNullException(nameof(logger));
-
+        
         NodeToRun = InflateNodeDefinition(startNodeKey ?? Definition.InitialNode);
     }
 

@@ -327,4 +327,42 @@ public class FlowVaultTest
         Assert.True(result.IsFailure);
         Assert.Contains(vault.LocalEvents, e => e is FlowInstanceSaveFailedEvent);
     }
+
+    public static IEnumerable<object[]> AllStatePairs()
+    {
+        var states = new[] { FlowState.Running, FlowState.Paused, FlowState.Completed, FlowState.Failed };
+        var allowed = new HashSet<(string From, string To)>
+        {
+            (FlowState.Running.Name, FlowState.Running.Name),
+            (FlowState.Paused.Name, FlowState.Paused.Name),
+            (FlowState.Completed.Name, FlowState.Completed.Name),
+            (FlowState.Failed.Name, FlowState.Failed.Name),
+            (FlowState.Running.Name, FlowState.Paused.Name),
+            (FlowState.Paused.Name, FlowState.Running.Name),
+            (FlowState.Running.Name, FlowState.Completed.Name),
+            (FlowState.Running.Name, FlowState.Failed.Name),
+        };
+
+        foreach (var stored in states)
+        {
+            foreach (var target in states)
+            {
+                yield return new object[] { stored, target, allowed.Contains((stored.Name, target.Name)) };
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllStatePairs))]
+    public async Task SaveInstanceAsync_WhenAnyStatePair_SucceedsOnlyForAllowedMoves(
+        FlowState stored, FlowState target, bool allowed)
+    {
+        var vault = CreateVault();
+        var flow = MockFlow(InstanceId);
+        await _repository.SaveAsync(flow, stored, CancellationToken.None);
+
+        var result = await vault.SaveInstanceAsync(flow, target, CancellationToken.None);
+
+        Assert.Equal(allowed, result.IsSuccess);
+    }
 }

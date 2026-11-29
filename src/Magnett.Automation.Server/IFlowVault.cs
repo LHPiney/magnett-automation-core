@@ -22,31 +22,31 @@ public interface IFlowVault
     /// Gets a workflow definition by key and optional version (null = latest).
     /// </summary>
     Task<Result<IFlowDefinition>> GetDefinitionAsync(string key, int? version, CancellationToken ct);
-
+    
     /// <summary>
     /// Publishes a workflow definition and returns its effective version.
     /// This may increment the version if the definition already exists.
     /// </summary>
     Task<Result<int>> PublishDefinitionAsync(IFlowDefinition definition, CancellationToken ct);
-
+    
     /// <summary>
     /// Creates a new workflow instance from a published definition.
     /// The instance is persisted and can be recovered later.
     /// </summary>
     Task<Result<IFlow>> CreateInstanceAsync(string definitionKey, Context initialContext, CancellationToken ct);
-
+    
     /// <summary>
     /// Gets a workflow instance by its unique identifier.
     /// Returns null if the instance does not exist.
     /// </summary>
     Task<Result<IFlow>> GetInstanceAsync(Guid id, CancellationToken ct);
-
+    
     /// <summary>
     /// Gets all currently running workflow instances.
     /// Useful for monitoring and management operations.
     /// </summary>
     Task<Result<IEnumerable<IFlow>>> GetRunningInstancesAsync(CancellationToken ct);
-
+    
     /// <summary>
     /// Stores the flow and moves its stored state to <paramref name="state"/>.
     /// The transition from the stored state is validated by the state machine. Saving the
@@ -58,7 +58,7 @@ public interface IFlowVault
     /// <see cref="FlowState"/> explicitly. The previous overload took only the flow.
     /// </remarks>
     Task<Result> SaveInstanceAsync(IFlow flow, FlowState state, CancellationToken ct);
-
+    
     /// <summary>
     /// Rebuilds a workflow instance from a snapshot and stores the snapshot state, so that
     /// later <see cref="SaveInstanceAsync"/> calls validate from it. The restored flow keeps

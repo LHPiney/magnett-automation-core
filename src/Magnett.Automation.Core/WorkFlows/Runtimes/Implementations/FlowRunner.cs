@@ -10,8 +10,8 @@ namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 public sealed class FlowRunner : FlowRunnerBase
 {
     private FlowRunner(
-        IFlowDefinition definition,
-        Context context,
+        IFlowDefinition definition, 
+        Context context, 
         IEventBus eventBus,
         ILogger logger,
         CommonNamedKey? startNodeKey = null) : base(definition, context, eventBus, logger, startNodeKey)
@@ -60,8 +60,8 @@ public sealed class FlowRunner : FlowRunnerBase
     /// <param name="logger">Optional logger for the flow runner.</param>
     /// <returns>A new FlowRunner instance.</returns>
     public static IFlowRunner Create(
-        IFlowDefinition definition,
-        Context context,
+        IFlowDefinition definition, 
+        Context context, 
         IEventBus? eventBus = null,
         ILogger? logger = null)
     {
@@ -95,15 +95,15 @@ public sealed class FlowRunner : FlowRunnerBase
         ILogger? logger,
         CommonNamedKey? startNodeKey)
     {
-        logger ??= LoggerFactory
-            .Create(builder => builder.AddConsole(opt =>
+        logger ??= LoggerFactory    
+            .Create(builder => builder.AddConsole(opt => 
                 opt.LogToStandardErrorThreshold = LogLevel.Information))
             .CreateLogger<FlowRunner>();
 
         if (eventBus is not null) return new FlowRunner(definition, context, eventBus, logger, startNodeKey);
         {
             var eventbusLogger = LoggerFactory
-                .Create(builder => builder.AddConsole(opt =>
+                .Create(builder => builder.AddConsole(opt => 
                     opt.LogToStandardErrorThreshold = LogLevel.Information))
                 .CreateLogger<EventBus>();
 
