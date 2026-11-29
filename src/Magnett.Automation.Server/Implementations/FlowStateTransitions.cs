@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.StateMachines;
 using Magnett.Automation.Core.StateMachines.Builders;
 
@@ -16,15 +16,6 @@ internal static class FlowStateTransitions
     private const string CompleteAction = "Complete";
     private const string FailAction = "Fail";
 
-    private static readonly IReadOnlyDictionary<(FlowState From, FlowState To), string> Actions =
-        new Dictionary<(FlowState From, FlowState To), string>
-        {
-            [(FlowState.Running, FlowState.Paused)] = PauseAction,
-            [(FlowState.Paused, FlowState.Running)] = ResumeAction,
-            [(FlowState.Running, FlowState.Completed)] = CompleteAction,
-            [(FlowState.Running, FlowState.Failed)] = FailAction,
-        };
-
     /// <summary>
     /// The machine definition shared by all vault calls. It holds no state, so it is safe to share.
     /// </summary>
@@ -39,13 +30,23 @@ internal static class FlowStateTransitions
     /// <returns>True when the move is one of the allowed transitions.</returns>
     public static bool TryGetAction(FlowState from, FlowState to, out string action)
     {
-        if (Actions.TryGetValue((from, to), out var found))
+        action = string.Empty;
+        var fromKey = CommonNamedKey.Create(from.Name);
+        if (!Definition.HasState(fromKey))
         {
-            action = found;
-            return true;
+            return false;
         }
 
-        action = string.Empty;
+        var state = Definition.GetState(fromKey);
+        foreach (var actionKey in state.AvaliableActions())
+        {
+            if (state.ManageAction(actionKey).ToStateKey.Name == to.Name)
+            {
+                action = actionKey.Name;
+                return true;
+            }
+        }
+
         return false;
     }
 
