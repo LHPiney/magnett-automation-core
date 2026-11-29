@@ -36,15 +36,14 @@ internal static class FlowStateTransitions
         {
             return false;
         }
-
+        
         var state = Definition.GetState(fromKey);
         foreach (var actionKey in state.AvaliableActions())
         {
-            if (state.ManageAction(actionKey).ToStateKey.Name == to.Name)
-            {
-                action = actionKey.Name;
-                return true;
-            }
+            if (state.ManageAction(actionKey).ToStateKey.Name != to.Name) continue;
+
+            action = actionKey.Name;
+            return true;
         }
 
         return false;

@@ -18,7 +18,7 @@ public class NodeAsyncFake : NodeAsync
     {
     }
     
-    protected override async Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
+    protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
     {
         await Task.Delay(100, cancellationToken);
 

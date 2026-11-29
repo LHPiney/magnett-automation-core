@@ -11,7 +11,7 @@ namespace Magnett.Automation.Core.IntegrationTest.WorkFlows.SimpleFlow.Definitio
 
 internal sealed class ResetValue(CommonNamedKey key, IEventBus eventBus) : NodeAsync(key, eventBus)
 {
-    protected override async Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
+    protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
     {
         var tasks = new Task[]
         {

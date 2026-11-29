@@ -72,7 +72,7 @@ public abstract class FlowRunnerBase : IFlowRunner
         return NodeFactory.CreateNode(nodeDefinition, EventBus);
     }
     
-    protected virtual async Task PublishEventAsync(IEvent @event)
+    protected async virtual Task PublishEventAsync(IEvent @event)
     {
         _events.Add(@event);
         await EventBus?.PublishAsync(@event)!;

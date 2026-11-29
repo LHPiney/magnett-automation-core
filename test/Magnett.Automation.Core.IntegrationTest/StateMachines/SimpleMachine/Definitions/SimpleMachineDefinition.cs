@@ -14,7 +14,7 @@ public static class SimpleMachineDefinition
         CreateDefinition();
     }
 
-    public static async Task LogTransitionAsync(ITransition transition)
+    public async static Task LogTransitionAsync(ITransition transition)
     {
         await Task.Delay(100); // Simula operación asíncrona
         Console.WriteLine($"Transitioned via {transition.ActionKey.Name} to {transition.ToStateKey.Name}");

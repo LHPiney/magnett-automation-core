@@ -81,7 +81,7 @@ public class Payment
         return this;
     }
     
-    public static async Task<Payment> CreateAsync(double amount, IEventBus eventBus)
+    public async static Task<Payment> CreateAsync(double amount, IEventBus eventBus)
     {
         return await new Payment(amount, eventBus)
             .InitStateMachineAsync();

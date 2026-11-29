@@ -28,14 +28,14 @@ public abstract class NodeBase(CommonNamedKey key, IEventBus? eventBus): EventEm
         await TransitStateAsync(NodeAction.Init, OnNodeInitEvent.Create(Key), cancellationToken);
     }
 
-    protected virtual async Task Initialize(CancellationToken cancellationToken = default)
+    protected async virtual Task Initialize(CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested) return;
         States = await Machine.CreateAsync(InitStatesDefinition, EventBus);
         await States.ReStartAsync();
     }
 
-    protected virtual async Task<NodeExit> ManageResponse(NodeExit response, CancellationToken cancellationToken = default)
+    protected async virtual Task<NodeExit> ManageResponse(NodeExit response, CancellationToken cancellationToken = default)
     {
         return response switch
         {

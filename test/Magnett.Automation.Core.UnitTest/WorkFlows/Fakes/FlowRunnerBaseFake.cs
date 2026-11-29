@@ -15,7 +15,7 @@ public class FlowRunnerBaseFake(
     IEventBus eventBus,
     ILogger logger) : FlowRunnerBase(definition, context, eventBus, logger)
 {
-    public override async Task<NodeExit> Start(CancellationToken cancellationToken = default)
+    public async override Task<NodeExit> Start(CancellationToken cancellationToken = default)
     {
         return await ExecuteNodeAsync(NodeToRun!, cancellationToken);
     }

@@ -18,7 +18,7 @@ public class CancelPayment(CommonNamedKey name, IEventBus eventBus) : NodeAsync(
 {
     private readonly ContextField<Payment> _paymentField = ContextField<Payment>.WithName("Payment");
     
-    protected override async Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
+    protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {

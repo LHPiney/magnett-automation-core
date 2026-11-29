@@ -20,7 +20,7 @@ public sealed class FlowRunner : FlowRunnerBase
 
     #region IFlowRunner
     
-    public override async Task<NodeExit> Start(CancellationToken cancellationToken = default)
+    public async override Task<NodeExit> Start(CancellationToken cancellationToken = default)
     {
         var nodeToRun = NodeToRun 
                         ?? throw new InvalidOperationException("There is no node to run, the flow has already finished");

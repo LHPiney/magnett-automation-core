@@ -11,7 +11,7 @@ namespace Magnett.Automation.Core.IntegrationTest.WorkFlows.SimpleFlow.Definitio
 
 internal sealed class SumValue(CommonNamedKey key, IEventBus eventBus) : NodeAsync(key, eventBus)
 {
-    protected override async Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
+    protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {

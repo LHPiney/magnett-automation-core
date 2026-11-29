@@ -110,7 +110,7 @@ public class Machine : EventEmitterEntity, IMachine
 
     #endregion
 
-    public static async Task<IMachine> CreateAsync(IMachineDefinition definition, IEventBus? eventBus = null)
+    public async static Task<IMachine> CreateAsync(IMachineDefinition definition, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         

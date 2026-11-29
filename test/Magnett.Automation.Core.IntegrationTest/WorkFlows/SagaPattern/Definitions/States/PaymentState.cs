@@ -11,7 +11,7 @@ public sealed class PaymentState : Machine
     {
     }
 
-    public static async Task<PaymentState> CreateAsync(IEventBus eventBus)
+    public async static Task<PaymentState> CreateAsync(IEventBus eventBus)
     {
         var paymentState = new PaymentState(PaymentDefinition.Definition, eventBus);
         

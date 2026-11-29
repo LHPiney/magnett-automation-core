@@ -18,7 +18,7 @@ public class CancelOrder(CommonNamedKey name, IEventBus eventBus) : NodeAsync(na
 {
     private readonly ContextField<Order> _orderField = ContextField<Order>.WithName("Order");
     
-    protected override async Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
+    protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
