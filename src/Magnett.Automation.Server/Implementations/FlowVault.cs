@@ -184,6 +184,8 @@ public class FlowVault(
             return Result.Failure($"Flow instance with id '{flow.Id}' not found");
         }
 
+        // Validation reads the stored state and the save writes it in two calls, so two
+        // concurrent saves can both pass validation. Deferred to 003.3 (OQ-017).
         var stateResult = await _repository.GetStateAsync(flow.Id, ct);
         if (stateResult.IsFailure || stateResult.Value is not { } storedState)
         {
@@ -233,6 +235,7 @@ public class FlowVault(
         return Result.Success();
     }
 
+    /// <inheritdoc />
     public async Task<Result<IFlow>> RestoreInstanceAsync(FlowSnapshot snapshot, CancellationToken ct)
     {
         if (snapshot == null)
@@ -245,9 +248,20 @@ public class FlowVault(
             return Result<IFlow>.Failure($"Flow instance '{snapshot.InstanceId}' is {snapshot.State.Name} and cannot be restored");
         }
 
-        if (snapshot.CurrentNode is not { } currentNodeName)
+        if (snapshot.CurrentNode is not { Length: > 0 } currentNodeName)
         {
             return Result<IFlow>.Failure($"Snapshot of flow instance '{snapshot.InstanceId}' has no current node");
+        }
+
+        var existsResult = await _repository.ExistsAsync(snapshot.InstanceId, ct);
+        if (existsResult.IsFailure)
+        {
+            return Result<IFlow>.Failure(existsResult.ErrorMessage ?? "Failed to check the flow instance", existsResult.Exception);
+        }
+
+        if (existsResult.Value)
+        {
+            return Result<IFlow>.Failure($"Flow instance '{snapshot.InstanceId}' is already stored and cannot be restored over it");
         }
 
         var definitionResult = await _definitionRegistry.GetAsync(snapshot.DefinitionKey, snapshot.DefinitionVersion, ct);

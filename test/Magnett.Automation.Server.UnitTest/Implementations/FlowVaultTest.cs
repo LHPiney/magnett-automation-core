@@ -286,4 +286,45 @@ public class FlowVaultTest
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.AtLeastOnce);
     }
+
+    [Fact]
+    public async Task RestoreInstanceAsync_WhenCurrentNodeEmpty_ReturnsFailure()
+    {
+        var vault = CreateVault();
+        var snapshot = CreateSnapshot(FlowState.Running, null) with { CurrentNode = string.Empty };
+
+        var result = await vault.RestoreInstanceAsync(snapshot, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+    }
+
+    [Fact]
+    public async Task RestoreInstanceAsync_WhenIdAlreadyStored_ReturnsFailureAndKeepsExistingState()
+    {
+        var vault = CreateVault();
+        await vault.RestoreInstanceAsync(CreateSnapshot(FlowState.Running, StartKey), CancellationToken.None);
+
+        var second = await vault.RestoreInstanceAsync(CreateSnapshot(FlowState.Paused, StartKey), CancellationToken.None);
+
+        Assert.True(second.IsFailure);
+        Assert.Equal(FlowState.Running, (await _repository.GetStateAsync(InstanceId, CancellationToken.None)).Value);
+    }
+
+    [Fact]
+    public async Task RestoreInstanceAsync_WhenStorageFails_ReturnsFailureAndEmitsFlowInstanceSaveFailedEvent()
+    {
+        var failingRepository = new Mock<IFlowRepository>();
+        failingRepository
+            .Setup(x => x.ExistsAsync(InstanceId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(false));
+        failingRepository
+            .Setup(x => x.SaveAsync(It.IsAny<IFlow>(), It.IsAny<FlowState>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure("storage down"));
+        var vault = new FlowVault(_registry.Object, failingRepository.Object, _eventBus, NullLogger<FlowVault>.Instance);
+
+        var result = await vault.RestoreInstanceAsync(CreateSnapshot(FlowState.Running, StartKey), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Contains(vault.LocalEvents, e => e is FlowInstanceSaveFailedEvent);
+    }
 }
