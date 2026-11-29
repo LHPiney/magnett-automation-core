@@ -25,13 +25,30 @@ are never pushed. Decisions that matter to the project go into the spec.
 
 Numbers are sequential and never reused. `001-ai-harness` is the first spec.
 
+### Parent and child specs
+
+A large change can be split into child specs. A child takes the parent's number
+followed by a dot and a sequence number: `003.1-serialization`, `003.2-instance-model`.
+The parent keeps its own folder and number (`003-server-v1-foundation`).
+
+- The child's front matter has `parent: 003` and `depends-on: [003.1]` (empty
+  list when none).
+- The parent holds the analysis, the map of changes, the decisions shared by
+  every child and an index of its children. It is not implemented directly.
+- Each child is approved and implemented on its own. Its plan, tasks and branch
+  are separate.
+- A cross-cutting decision is recorded in the parent and referenced from the
+  children.
+
 ## Lifecycle
 
-1. **Spec** (`spec-new`): write `spec.md`. Status `draft`, then `approved` after human review.
-2. **Plan** (`spec-plan`): draft `.specs-work/NNN-short-name/plan.md` from the approved spec, check the constitution. Approval is given in the conversation, and the spec records any decision that changes it.
-3. **Tasks** (`spec-tasks`): write `.specs-work/NNN-short-name/tasks.md`, each task test-first and linked to FR/AC IDs.
-4. **Implement**: work on `feature/NNN-short-name` from `develop`. Tick tasks in the local file. Run `verify` before opening the pull request.
-5. **Close**: the pull request references the spec. Set `status: implemented` and record open verifications in the spec's Changelog.
+1. **Spec** (`spec-new`): write `spec.md`. Status `draft`.
+2. **Review**: the agent sets `status: in-review` and launches the `architect` on the spec. When it finishes, the status is `reviewed`. If the review leaves open questions, the agent sets `status: draft` and lists the new questions in the spec. Otherwise the status stays `reviewed`.
+3. **Approval**: only the author sets `status: approved`, from `reviewed`. The author never sets `in-review`, and the agent never sets `approved`.
+4. **Plan** (`spec-plan`): draft `.specs-work/NNN-short-name/plan.md` from the approved spec, check the constitution. Approval is given in the conversation, and the spec records any decision that changes it.
+5. **Tasks** (`spec-tasks`): write `.specs-work/NNN-short-name/tasks.md`, each task test-first and linked to FR/AC IDs.
+6. **Implement**: work on `feature/NNN-short-name` from `develop`. Tick tasks in the local file. Run `verify` before opening the pull request.
+7. **Close**: the pull request references the spec. Set `status: implemented` and record open verifications in the spec's Changelog.
 
 ## Changes after approval
 

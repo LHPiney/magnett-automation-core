@@ -28,5 +28,9 @@
       <ProjectReference Include="..\..\src\Magnett.Automation.Server\Magnett.Automation.Server.csproj" />
     </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Snapshots/Fakes/flow-snapshot-v1.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
 

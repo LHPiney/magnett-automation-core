@@ -13,6 +13,8 @@ public abstract class FlowRunnerBase : IFlowRunner
     private readonly EventCollection _events = [];
     protected IFlowDefinition Definition { get; }
     protected INodeBase? NodeToRun { get; set; }
+    /// <inheritdoc cref="IFlowRunner.CurrentNodeKey"/>
+    public CommonNamedKey? CurrentNodeKey => NodeToRun?.Key;
     protected IEventBus? EventBus { get; }
     protected ILogger Logger { get; }
     

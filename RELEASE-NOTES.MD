@@ -32,3 +32,8 @@ v.2.0.0 (Unreleased)
 - Change: Nodes, Machine.CreateAsync, FlowRunner.Create and NodeFactory accept a nullable IEventBus.
 - Fix: FlowRunner.Start throws InvalidOperationException when the flow has already finished instead of NullReferenceException.
 - Fix: NodeBase throws a clear error when transiting a node that is not initialized.
+- Breaking: Context.GetSnapshot and Context.FromSnapshot are removed. Migration: store the flow with the Server snapshot format (IFlowSnapshotFormat). A bare context can be rebuilt with Context.Restore.
+- Breaking: ContextSnapshot, ContextFieldSnapshot, IContextSerializable, ISerializationContext, ContextSerializableAttribute and ContextIgnoreAttribute are removed. IContextSerializable has no Core replacement: map the values through the Server snapshot format.
+- Breaking: IFlowCodec, JsonFlowCodec, FlowCodecFactory and FlowStateSerialization are removed. Migration: pass an IFlowSnapshotFormat explicitly. The global codec registry is gone.
+- Breaking: IFlowRunner gains CurrentNodeKey. Implementers outside this repository add the member. FlowRunnerBase implements it.
+- Added: Context.Root (read-only ContextView of the context tree), Context.Restore (rebuilds a context from its id, creation time and ContextFieldView list), and the public records ContextView and ContextFieldView (with an optional Scope, default "default").

@@ -17,6 +17,7 @@
         <AssemblyVersion>2.0.0</AssemblyVersion>
         <LangVersion>13</LangVersion>
         <Nullable>enable</Nullable>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <PackageId>Magnett.Automation.Core</PackageId>
         <PackageProjectUrl>https://github.com/LHPiney/magnett-automation-core</PackageProjectUrl>
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -58,7 +59,12 @@ v.2.0.0 (Unreleased)
 - Change: Result.Failure accepts a null exception; Result&lt;T&gt; flags Value as not null when IsSuccess.
 - Change: Nodes, Machine.CreateAsync, FlowRunner.Create and NodeFactory accept a nullable IEventBus.
 - Fix: FlowRunner.Start throws InvalidOperationException when the flow has already finished instead of NullReferenceException.
-- Fix: NodeBase throws a clear error when transiting a node that is not initialized.</PackageReleaseNotes>
+- Fix: NodeBase throws a clear error when transiting a node that is not initialized.
+- Breaking: Context.GetSnapshot and Context.FromSnapshot are removed. Migration: store the flow with the Server snapshot format (IFlowSnapshotFormat). A bare context can be rebuilt with Context.Restore.
+- Breaking: ContextSnapshot, ContextFieldSnapshot, IContextSerializable, ISerializationContext, ContextSerializableAttribute and ContextIgnoreAttribute are removed. IContextSerializable has no Core replacement: map the values through the Server snapshot format.
+- Breaking: IFlowCodec, JsonFlowCodec, FlowCodecFactory and FlowStateSerialization are removed. Migration: pass an IFlowSnapshotFormat explicitly. The global codec registry is gone.
+- Breaking: IFlowRunner gains CurrentNodeKey. Implementers outside this repository add the member. FlowRunnerBase implements it.
+- Added: Context.Root (read-only ContextView of the context tree), Context.Restore (rebuilds a context from its id, creation time and ContextFieldView list), and the public records ContextView and ContextFieldView (with an optional Scope, default "default").</PackageReleaseNotes>
         <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
     <PropertyGroup Label="Package">

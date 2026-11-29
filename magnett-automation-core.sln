@@ -57,6 +57,41 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "001-ai-harness", "001-ai-ha
 		specs\001-ai-harness\spec.md = specs\001-ai-harness\spec.md
 	EndProjectSection
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "003-server-v1-foundation", "003-server-v1-foundation", "{776ECCDE-C1C7-4217-9656-E1661860210D}"
+	ProjectSection(SolutionItems) = preProject
+		specs\003-server-v1-foundation\spec.md = specs\003-server-v1-foundation\spec.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "003.1-serialization", "003.1-serialization", "{9975C37C-F1AA-48D7-9D6E-D585BAC16941}"
+	ProjectSection(SolutionItems) = preProject
+		specs\003.1-serialization\spec.md = specs\003.1-serialization\spec.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "003.2-instance-model", "003.2-instance-model", "{8D7DC806-2FB5-41F6-9600-637C6B937DE7}"
+	ProjectSection(SolutionItems) = preProject
+		specs\003.2-instance-model\spec.md = specs\003.2-instance-model\spec.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "003.3-repository-persistence", "003.3-repository-persistence", "{EB31642C-0DBF-41C5-AF16-3BE625526411}"
+	ProjectSection(SolutionItems) = preProject
+		specs\003.3-repository-persistence\spec.md = specs\003.3-repository-persistence\spec.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "003.4-definitions-versioning", "003.4-definitions-versioning", "{68F941EA-9F33-4693-A3E6-B94EE6BC0302}"
+	ProjectSection(SolutionItems) = preProject
+		specs\003.4-definitions-versioning\spec.md = specs\003.4-definitions-versioning\spec.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "003.5-transition-history", "003.5-transition-history", "{2E7AAD1A-881B-4945-BA28-B22402360B7B}"
+	ProjectSection(SolutionItems) = preProject
+		specs\003.5-transition-history\spec.md = specs\003.5-transition-history\spec.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "003.6-events-public-api", "003.6-events-public-api", "{1B3CAAF8-BCB4-4545-BFAB-49BA4DC43B25}"
+	ProjectSection(SolutionItems) = preProject
+		specs\003.6-events-public-api\spec.md = specs\003.6-events-public-api\spec.md
+	EndProjectSection
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Claude", "Claude", "{6093F782-64EF-45E0-8833-3C24573E5791}"
 	ProjectSection(SolutionItems) = preProject
 		CLAUDE.md = CLAUDE.md
@@ -198,5 +233,12 @@ Global
 		{3F17DCEF-9BE9-4A3A-AF31-16CD69E153B4} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 		{461D386A-120F-4B2B-A372-D6C8AE4276BE} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 		{35B68A89-0AAC-4933-93F5-4A213EC0B482} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{776ECCDE-C1C7-4217-9656-E1661860210D} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{9975C37C-F1AA-48D7-9D6E-D585BAC16941} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{8D7DC806-2FB5-41F6-9600-637C6B937DE7} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{EB31642C-0DBF-41C5-AF16-3BE625526411} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{68F941EA-9F33-4693-A3E6-B94EE6BC0302} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{2E7AAD1A-881B-4945-BA28-B22402360B7B} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{1B3CAAF8-BCB4-4545-BFAB-49BA4DC43B25} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 	EndGlobalSection
 EndGlobal

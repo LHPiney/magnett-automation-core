@@ -1,16 +1,12 @@
 ﻿using System;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Contexts;
-using Magnett.Automation.Core.Contexts.Serializations;
-using Magnett.Automation.Core.Contexts.Serializations.Attributes;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.IntegrationTest.WorkFlows.SagaPattern.Definitions.States;
 
 namespace Magnett.Automation.Core.IntegrationTest.WorkFlows.SagaPattern.Definitions.Entities;
 
-[ContextSerializable]
-public class Payment : IContextSerializable
+public class Payment
 {
     private IEventBus? _eventBus;
 
@@ -91,49 +87,4 @@ public class Payment : IContextSerializable
             .InitStateMachineAsync();
     }
 
-    public ContextFieldSnapshot Serialize(string fieldName, ISerializationContext context)
-    {
-        var data = new PaymentData
-        {
-            Id = Id,
-            Amount = Amount
-        };
-
-        return new ContextFieldSnapshot
-        {
-            FieldName = fieldName,
-            FieldType = typeof(Payment).AssemblyQualifiedName ?? "Magnett.Automation.Core.IntegrationTest.WorkFlows.SagaPattern.Definitions.Entities.Payment",
-            Value = null,
-            SerializedValue = JsonSerializer.Serialize(data)
-        };
-    }
-
-    public static object Deserialize(ContextFieldSnapshot snapshot, ISerializationContext context)
-    {
-        if (string.IsNullOrEmpty(snapshot.SerializedValue))
-        {
-            throw new InvalidOperationException("Cannot deserialize Payment: SerializedValue is null or empty");
-        }
-
-        var data = JsonSerializer.Deserialize<PaymentData>(snapshot.SerializedValue);
-        if (data == null)
-        {
-            throw new InvalidOperationException("Failed to deserialize Payment data");
-        }
-
-        var payment = new Payment
-        {
-            Id = data.Id,
-            Amount = data.Amount,
-            _eventBus = context.EventBus
-        };
-
-        return payment;
-    }
-
-    private class PaymentData
-    {
-        public Guid Id { get; set; }
-        public double Amount { get; set; }
-    }
 }
