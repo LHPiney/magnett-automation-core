@@ -1,6 +1,7 @@
 using System;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
+using Magnett.Automation.Core.WorkFlows.Runtimes.Enumerations;
 using Xunit;
 
 namespace Magnett.Automation.Core.UnitTest.WorkFlows.Runtimes;
