@@ -4,23 +4,42 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
 using Magnett.Automation.Core.WorkFlows.Definitions;
+using Magnett.Automation.Core.WorkFlows.Runtimes.Enumerations;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Factories;
 using Microsoft.Extensions.Logging;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 
+/// <summary>
+/// Represents the base class for flow runners that execute nodes within a workflow asynchronously.
+/// </summary>
 public abstract class FlowRunnerBase : IFlowRunner
 {
     private readonly EventCollection _events = [];
     // 0 when no pause is requested, 1 when one is. Changed with Interlocked, read with Volatile.
     private int _pauseRequested;
+    /// <summary>
+    /// The context shared by the nodes of the flow.
+    /// </summary>
     protected IFlowDefinition Definition { get; }
+    /// <summary>
+    /// The node that is currently set to run.
+    /// </summary>
     protected INodeBase? NodeToRun { get; set; }
+    /// <summary>
+    /// The event bus used to publish workflow events.
+    /// </summary>
+    protected IEventBus? EventBus { get; }
+    /// <summary>
+    /// The logger used by the runner.
+    /// </summary>
+    protected ILogger Logger { get; }
     /// <inheritdoc cref="IFlowRunner.CurrentNodeKey"/>
     public CommonNamedKey? CurrentNodeKey => NodeToRun?.Key;
-    protected IEventBus? EventBus { get; }
-    protected ILogger Logger { get; }
-    
+
+    /// <summary>
+    /// The collection of events that have been published during the flow execution.
+    /// </summary>
     public IReadOnlyCollection<IEvent> Events => _events
         .OrderBy<IEvent, DateTime>(e => e.CreatedAt)
         .ToList()
@@ -67,17 +86,29 @@ public abstract class FlowRunnerBase : IFlowRunner
         return InflateNodeDefinition(Definition.GetNode(nodeName));
     }
     
+    /// <summary>
+    /// Inflates the specified node definition into an executable node.
+    /// </summary>
+    /// <param name="nodeDefinition">The node definition to inflate.</param>
+    /// <returns>The executable node corresponding to the specified definition.</returns>
     protected virtual INodeBase InflateNodeDefinition(INodeDefinition nodeDefinition)
     {
         return NodeFactory.CreateNode(nodeDefinition, EventBus);
     }
     
+    /// <summary>
+    /// Publishes the specified event to the event bus and adds it to the internal event list.
+    /// </summary>
+    /// <param name="event">The event to publish.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     protected async virtual Task PublishEventAsync(IEvent @event)
     {
         _events.Add(@event);
         await EventBus?.PublishAsync(@event)!;
     }
-
+    /// <summary>
+    /// The context shared by the nodes of the flow.
+    /// </summary>
     public Context Context { get; }
 
     /// <summary>
@@ -103,6 +134,12 @@ public abstract class FlowRunnerBase : IFlowRunner
             : Result.Failure("There is no pause request to resume.");
     }
 
+    /// <summary>
+    /// Executes the specified node within the flow.
+    /// </summary>
+    /// <param name="node">The node to execute.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The exit status of the node.</returns>
     protected async Task<NodeExit> ExecuteNodeAsync(INodeBase node, CancellationToken cancellationToken = default)
     {
         Logger.LogDebug("Executing node [{NodeName}]", node.Name);
@@ -121,6 +158,10 @@ public abstract class FlowRunnerBase : IFlowRunner
             _                    => throw new ArgumentOutOfRangeException(nameof(node), node, null)
         };
     }
-
+    /// <summary>
+    /// Starts the execution of the flow.
+    /// </summary>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The exit status of the flow.</returns>
     public abstract Task<NodeExit> Start(CancellationToken cancellationToken = default);
 }

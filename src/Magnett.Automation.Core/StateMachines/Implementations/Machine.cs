@@ -110,7 +110,16 @@ public class Machine : EventEmitterEntity, IMachine
 
     #endregion
 
-    public async static Task<IMachine> CreateAsync(IMachineDefinition definition, IEventBus? eventBus = null)
+    /// <summary>
+    /// Creates a new machine instance based on the provided definition and optional event bus.
+    /// The machine is initialized to its initial state as defined in the definition.
+    /// </summary>
+    /// <param name="definition">The machine definition.</param>
+    /// <param name="eventBus">Optional event bus used to publish machine events.</param>
+    /// <returns>The created machine.</returns>
+    /// <exception cref="ArgumentNullException"></exception>
+    /// <exception cref="InvalidMachineDefinitionException"></exception>
+    public async static Task<IMachine> CreateAsync(IMachineDefinition? definition, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         
@@ -134,7 +143,7 @@ public class Machine : EventEmitterEntity, IMachine
     /// <returns>The machine, positioned in <paramref name="initialState"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="initialState"/> is null.</exception>
     /// <exception cref="StateNotFoundException"><paramref name="initialState"/> is not a state of <paramref name="definition"/>.</exception>
-    public static Task<IMachine> CreateAsync(IMachineDefinition definition, CommonNamedKey initialState, IEventBus? eventBus = null)
+    public static Task<IMachine> CreateAsync(IMachineDefinition? definition, CommonNamedKey? initialState, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(initialState);

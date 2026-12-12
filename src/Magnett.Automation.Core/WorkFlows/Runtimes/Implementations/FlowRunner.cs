@@ -7,6 +7,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 
+/// <summary>
+/// Represents a flow runner that executes nodes within a workflow asynchronously.
+/// </summary>
 public sealed class FlowRunner : FlowRunnerBase
 {
     private FlowRunner(
@@ -19,7 +22,11 @@ public sealed class FlowRunner : FlowRunnerBase
     }
 
     #region IFlowRunner
-    
+    /// <summary>
+    /// Starts the execution of the flow asynchronously.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token to cancel the execution.</param>
+    /// <returns>A task representing the asynchronous operation, containing the node exit result.</returns>
     public async override Task<NodeExit> Start(CancellationToken cancellationToken = default)
     {
         var nodeToRun = NodeToRun 

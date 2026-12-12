@@ -1,14 +1,36 @@
 ﻿using System.Threading;
-using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Core.WorkFlows.Runtimes.Enumerations;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes;
 
+
+/// <summary>
+/// Defines the interface for a flow in the workflow runtime.
+/// </summary>
 public interface IFlow
 {
+    /// <summary>
+    /// Gets the unique identifier of the flow.
+    /// </summary>
     Guid Id { get; }
-        
+
+
+    /// <summary>
+    /// Gets the context associated with the flow.
+    /// </summary>
     Context Context { get; }
 
+    /// <summary>
+    /// Gets the current state of the flow.
+    /// </summary>
+    FlowState State { get; }
+
+
+    /// <summary>
+    /// Runs the flow, executing the nodes in the workflow until completion or cancellation.
+    /// </summary>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>The exit state of the node.</returns>
     Task<NodeExit> Run(CancellationToken cancellationToken = default);
 
     /// <summary>
