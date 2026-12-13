@@ -113,8 +113,8 @@ at a time.
 
 | Id | Folder | Status |
 |---|---|---|
-| 003.1 | `specs/003.1-serialization` | draft |
-| 003.2 | `specs/003.2-instance-model` | draft |
+| 003.1 | `specs/003.1-serialization` | approved |
+| 003.2 | `specs/003.2-instance-model` | approved |
 | 003.3 | `specs/003.3-repository-persistence` | draft |
 | 003.4 | `specs/003.4-definitions-versioning` | draft |
 | 003.5 | `specs/003.5-transition-history` | draft |

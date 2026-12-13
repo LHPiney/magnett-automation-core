@@ -370,6 +370,7 @@ Docs and release:
       explicitly.
 
 ## Changelog
+- 2026-12-13: API impact completed after the implementation audit, approved by the author. `ContextFieldView` has a fourth parameter, `string Scope = "default"`, which carries the scope of the field key. `Context.Root` fills it, so the snapshot builder can reject a key with a non-default scope (AC-017). The release notes already list it. Non-breaking: the parameter is optional.
 - 2026-11-29: decisions from the plan review of 003.2. The header carries the instance state (FR-014, AC-016), so a paused instance can be restored as paused. Status is `in-review` until the architect checks the change.
 - 2026-11-29: correction to the earlier review entry. This entry is superseded. The status is `in-review` now. The plan draft for this spec is in `.specs-work/003.1-serialization/plan.md`. Problem 5 says `ContextField<T>.WithName` is private, but it is public (`src/Magnett.Automation.Core/Contexts/ContextField.cs:22`). Reflection is still needed for `MakeGenericType`, and it is confined to one Core helper.
 - 2026-11-29: correction. Earlier entries that describe status changes or approvals ("the author then approved", "status back to draft") were written by the agent from what it saw in the file. They are not a record of the author's decision. The current status is `review`, and approval is the author's decision.
