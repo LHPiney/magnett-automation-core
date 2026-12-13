@@ -2,7 +2,7 @@
 id: 003.3
 parent: 003
 depends-on: [003.1, 003.2]
-status: approved            # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: implemented         # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -473,6 +473,11 @@ entry is written in 003.6, as the parent decided. Core does not change.
   event is deferred to 003.6 (Out of scope).
 
 ## Changelog
+- 2026-12-13: implemented in PR #53. Every acceptance criterion (AC-001a to
+  AC-026) maps to a test; the repository contract suite runs on the in-memory
+  repository and on a serializing fake. Server line coverage is 95.0%. Open
+  verifications: the Server release notes entry is written in 003.6; the
+  `AesGcm.IsSupported == false` path is checked by review only.
 - 2026-12-13: plan approval. Save checks the purge before the revision, so a
   save on a purged instance reaches the purge message (FR-016, AC-018); with
   the revision first it was always a conflict.

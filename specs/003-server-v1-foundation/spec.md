@@ -73,7 +73,7 @@ at a time.
 |---|---|---|
 | 003.1-serialization | Persisted format of an instance snapshot and codec choice | none |
 | 003.2-instance-model | Restore with same id and context; pause and resume that control execution; logger injection | 003.1 |
-| 003.3-repository-persistence | `IFlowRepository` contract: atomic save and state, paging, persistence-neutral | 003.1, 003.2 |
+| 003.3-repository-persistence | `IFlowInstanceRepository` contract: encrypted records, optimistic concurrency, paging, purge, persistence-neutral | 003.1, 003.2 |
 | 003.4-definitions-versioning | Instance records definition key and version; who stores definitions | 003.3 |
 | 003.5-transition-history | History model of state transitions | 003.2, 003.3 |
 | 003.6-events-public-api | Event set kept for v1; v1 public surface; release and versioning | 003.2 to 003.5 |
@@ -120,7 +120,7 @@ at a time.
 |---|---|---|
 | 003.1 | `specs/003.1-serialization` | implemented |
 | 003.2 | `specs/003.2-instance-model` | implemented |
-| 003.3 | `specs/003.3-repository-persistence` | draft |
+| 003.3 | `specs/003.3-repository-persistence` | implemented |
 | 003.4 | `specs/003.4-definitions-versioning` | draft |
 | 003.5 | `specs/003.5-transition-history` | draft |
 | 003.6 | `specs/003.6-events-public-api` | draft |
