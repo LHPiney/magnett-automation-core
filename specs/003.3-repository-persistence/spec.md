@@ -2,7 +2,7 @@
 id: 003.3
 parent: 003
 depends-on: [003.1, 003.2]
-status: reviewed            # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: approved            # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -473,6 +473,7 @@ entry is written in 003.6, as the parent decided. Core does not change.
   event is deferred to 003.6 (Out of scope).
 
 ## Changelog
+- 2026-12-13: approved by the maintainer.
 - 2026-12-13: flow output after purge recorded as out of scope and deferred
   (OQ-D), at the maintainer's request.
 - 2026-12-13: second architect review applied. Failed writes keep sending the
