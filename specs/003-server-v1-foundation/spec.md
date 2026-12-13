@@ -98,6 +98,11 @@ at a time.
 - D-7: Instance state transitions use Core's state machine (003.2).
 - D-8: Every new public type and member has an XML doc comment. CS1591 is a
   warning, and the backlog is a separate spec.
+- D-9: The persistence children treat every node the same. An instance is
+  stored as its definition reference (key and version), the node where it
+  stopped and its context, as the 003.1 snapshot already does. No child spec
+  adds cases for a particular kind of node. Decided by the maintainer on
+  2026-12-13.
 
 ## Requirements (parent level)
 - FR-001: A flow instance can be stored as data and restored later with the same
