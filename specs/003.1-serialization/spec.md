@@ -2,7 +2,7 @@
 id: 003.1
 parent: 003
 depends-on: []
-status: approved           # draft | in-review | reviewed | approved | implemented
+status: implemented        # draft | in-review | reviewed | approved | implemented
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -370,6 +370,7 @@ Docs and release:
       explicitly.
 
 ## Changelog
+- 2026-12-13: implemented in PR #49 (merged into develop as 238afb5). Every acceptance criterion maps to a test. Open verifications: the Server release notes entry is written in 003.6 (D-1); Core line coverage is 62.8% across all test projects, below the 80% target but up from 50.5% on develop.
 - 2026-12-13: fix from the review of PR #49. The rule "the node `id` is always the position of the node in the file" was not enforced: a reordered document was restored with fields under the wrong context, and a broken `parentId` dropped fields silently. The JSON reader now rejects a node whose id is not its position, and `FlowSnapshotRestorer` rejects a `parentId` that is not a subcontext node and nodes not reachable from the root. Both fail with a `FlowSnapshotException`. No change to the format or the API.
 - 2026-12-13: API impact completed after the implementation audit, approved by the author. `ContextFieldView` has a fourth parameter, `string Scope = "default"`, which carries the scope of the field key. `Context.Root` fills it, so the snapshot builder can reject a key with a non-default scope (AC-017). The release notes already list it. Non-breaking: the parameter is optional.
 - 2026-11-29: decisions from the plan review of 003.2. The header carries the instance state (FR-014, AC-016), so a paused instance can be restored as paused. Status is `in-review` until the architect checks the change.

@@ -2,7 +2,7 @@
 id: 003.2
 parent: 003
 depends-on: [003.1]
-status: approved             # draft | in-review | reviewed | approved | implemented
+status: implemented          # draft | in-review | reviewed | approved | implemented
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -266,6 +266,7 @@ The runner keeps two separate marks. They are never the same flag.
       callers (P2-9).
 
 ## Changelog
+- 2026-12-13: implemented in PR #49 (merged into develop as 238afb5). Every acceptance criterion maps to a test; the manual checks AC-008 and AC-012 are recorded in the pull request. Open verifications: the Server release notes entry is written in 003.6 (D-1); Core line coverage is 62.8% across all test projects, below the 80% target but up from 50.5% on develop.
 - 2026-12-13: API impact completed after the implementation audit, approved by the author. `FlowRunnerBase` exposes `protected bool IsPauseRequested`, so a subclass can check the pause request before each node, as `FlowRunner.Start` does (FR-003). Non-breaking: it adds a protected member. Release notes updated.
 - 2026-11-29: implementation decisions recorded during T-026. (1) Saving the stored state again writes it and emits FlowInstanceSavedEvent: the existing vault events tests require it, so "no-op" means no state change, not no write. (2) RestoreInstanceAsync emits FlowInstanceSaveFailedEvent when its store fails, for consistency with FR-010. (3) An invalid transition returns a Result failure and emits no event. Status is unchanged; the author decides whether these need a new approval.
 - 2026-11-29: plan 003.2 approved by the author, with D1 removed. No started-paused mark is kept: a restored paused instance has no pause request, so `Run` runs its pending node. D2 to D5 accepted. Updated: FR-009, AC-009, the restore bullets and the decisions.
