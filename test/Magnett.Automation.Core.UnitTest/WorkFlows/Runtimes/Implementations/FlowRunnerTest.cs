@@ -72,6 +72,24 @@ public class FlowRunnerTest
     }
 
     [Fact]
+    public async Task Start_WhenRestoredWithPendingNode_RunsItFirst()
+    {
+        // AC-009 (Core side): a runner restored at the pending node of a paused instance has no
+        // pause request, so Start runs that node and returns its exit.
+        var eventBus = new Mock<IEventBus>();
+        var definition = new Mock<IFlowDefinition>();
+        definition.Setup(mock => mock.GetNode(SecondNodeKey))
+            .Returns(NodeDefinition.Create<NodeFake>(SecondNodeKey));
+        var runner = FlowRunner.Create(definition.Object, Context.Create(eventBus.Object), SecondNodeKey);
+
+        var exit = await runner.Start();
+
+        Assert.Equal(ExitState.Completed, exit.State);
+        definition.Verify(mock => mock.GetNode(SecondNodeKey, It.IsAny<string>()), Times.Once);
+        definition.Verify(mock => mock.GetNode(InitialNodeKey, It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Start_WhenPauseRequestedDuringNode_FinishesNodeAndExitsPaused()
     {
         // AC-003: the running node finishes, and the next node does not start.
