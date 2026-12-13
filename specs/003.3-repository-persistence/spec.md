@@ -26,16 +26,19 @@ gaps 1, 4, 7, 9 and 10).
 - `FlowVault` reads and writes instances only through that contract.
 - `InMemoryFlowRepository` rewritten for the new contract, kept as the test and
   development implementation.
+- `docs/flow-vault-events.md` updated for the changed vault methods.
 
 ## Out of scope
 - A database implementation (separate spec).
-- Where definitions are stored (003.4, OQ-002 of the parent).
+- Where definitions are stored (003.4, OQ-002 of the parent). The record
+  already carries the definition key and version, which narrows 003.4.
 - Transition history (003.5).
-- Which events stay in v1 and the release entry (003.6).
+- Which events stay in v1, new events, and the release entry (003.6). No event
+  is added in 003.3.
 - Key rotation tooling. Records carry the id of the key that encrypted them, so
   a rotation can be added later without a format change.
 - Ownership of an instance across several orchestrators (leases or locks). See
-  DEC-3 below.
+  DEC-3.
 - Multi-tenancy.
 
 ## User stories
@@ -59,44 +62,87 @@ gaps 1, 4, 7, 9 and 10).
   snapshot (003.1 `FlowSnapshotBuilder`), writes it with
   `JsonFlowSnapshotFormat`, encrypts the bytes and hands a record to the
   repository. A repository implementation never sees a plain snapshot, so it
-  cannot store one in clear.
-- DEC-3 (OQ-017 of 003.2): Optimistic concurrency. Every record has a `Revision`.
-  An update succeeds only when the stored revision equals the expected one, and
-  then the stored revision is the expected one plus one. The vault reads the
-  record, validates the transition from the stored state, and writes with the
-  revision it read, so a concurrent save makes the second one fail with a
-  conflict. The Server assumes one orchestrator owns an instance at a time
-  (parent D-6). After a failed save, the orchestrator reloads the instance with
+  cannot store one in clear. Record metadata (id, state, definition key and
+  version, times, revision, key id) is stored in clear by design, so it can be
+  queried; only the snapshot is encrypted.
+- DEC-3 (OQ-017 of 003.2): Optimistic concurrency. Every record has a
+  `Revision`. `AddAsync` stores revision 1. `UpdateAsync(record,
+  expectedRevision)` succeeds only when the stored revision equals
+  `expectedRevision`; it ignores `record.Revision` and stores
+  `expectedRevision + 1`. This protects the read, validate and write sequence inside one
+  `SaveInstanceAsync` call: a concurrent save makes it fail with a conflict. It
+  does not detect a caller that saves an `IFlow` loaded before another save
+  (last writer wins); that case is outside the Server under parent D-6, see
+  OQ-C. After a failed save, the orchestrator reloads the instance with
   `GetInstanceAsync`; the stored data wins.
-- DEC-4: Encryption is mandatory. `FlowVault` requires an `IKeyProvider`. The
-  algorithm is AES-256-GCM with a random 12-byte nonce per write and a 16-byte
-  tag. The instance id is the associated data, so a payload copied to another
-  record fails to decrypt. The stored payload is nonce, ciphertext and tag, in
-  that order. The record keeps the key id.
+- DEC-4: Encryption is mandatory. `FlowVault` requires an `IKeyProvider` and
+  fails at construction when `AesGcm.IsSupported` is false. The algorithm is
+  AES-256-GCM with a random 12-byte nonce per write and a 16-byte tag. The
+  stored payload is an envelope version byte, the nonce, the ciphertext and the
+  tag, in that order. The associated data is the envelope version byte, the
+  instance id (16 bytes) and the UTF-8 key id, so a payload moved to another
+  record or relabelled with another key fails to decrypt. After decryption the
+  vault checks that the snapshot's instance id, state, and definition key and
+  version equal the record's; a mismatch is a `FlowSnapshotException`, so a
+  change to the clear metadata is detected.
 - DEC-5 (listing): The vault lists summaries, not `IFlow`. A summary has the
   instance id, state, definition key and version, creation and update times.
   To work with an instance, the caller asks for it by id.
 - DEC-6 (paging): Cursor paging ordered by creation time, then by instance id.
-  The cursor is an opaque string. Creation time never changes, so a page is
-  stable while instances are updated. The page size is between 1 and 500.
+  Each repository defines the order of the id and keeps it stable. The cursor
+  is an opaque string. Creation time never changes, so a page is stable while
+  instances are updated without a change of state. An instance that changes
+  state during a listing may appear in, or be missing from, later pages. The
+  page size is between 1 and 500, validated by the `FlowInstancePageRequest`
+  constructor.
 - DEC-7 (OQ-010): `FlowVault.Create(registry, eventBus, logger)`, which
   hard-codes `InMemoryFlowRepository`, is removed. `InMemoryFlowRepository`
   stays public for tests and development, and the host passes it explicitly.
-- DEC-8: The vault takes a `TimeProvider` for creation and update times, so tests
-  control the clock (`.claude/rules/testing.md`). It defaults to
-  `TimeProvider.System`.
+- DEC-8 (time): The vault takes a `TimeProvider` for creation and update times,
+  so tests control the clock (`.claude/rules/testing.md`). It defaults to
+  `TimeProvider.System`. `FlowSnapshotBuilder.Build` gains an optional
+  `TimeProvider` for `GeneratedAt`, and the vault passes its own. The vault
+  truncates times to whole microseconds before writing, so database precision
+  cannot reorder the cursor. A restored record's `CreatedAt` is the restore time.
+  Event timestamps keep `DateTime.UtcNow`; moving them to the clock belongs to
+  003.6.
 - DEC-9: A finished instance (`Completed` or `Failed`) has no node to run, so
-  `GetInstanceAsync` cannot rebuild it as an `IFlow` and returns a failure. Its
-  data is read with `GetSnapshotAsync`, which returns the decrypted
-  `FlowSnapshot` for any state. `FlowSnapshotRestorer` (003.1) rebuilds its
-  context.
+  `GetInstanceAsync` cannot rebuild it as an `IFlow`. It returns a failure,
+  with no exception, whose message names the state. The data of any instance is
+  read with `GetSnapshotAsync`, which returns the decrypted `FlowSnapshot`.
+  `FlowSnapshotRestorer` (003.1) rebuilds its context.
+- DEC-10 (failure model): Repository and key provider methods take a
+  `CancellationToken` and return `Result` or `Result<T>`. A not-found or
+  conflict outcome is a failure carrying `FlowInstanceNotFoundException` or
+  `FlowInstanceConflictException`; it is not thrown. Invalid arguments (a null
+  record, a page size out of range) throw, as programmer errors
+  (`.claude/rules/coding-standards.md`).
+- DEC-11 (vault sequences): side effects happen only after a successful write,
+  so a failed or conflicting save leaves no trace in events or in the state
+  machine events that 003.5 reads (OQ-016 of 003.2).
+  - Create: get the latest definition; build the snapshot (`Running`, initial
+    node); write, encrypt; `AddAsync`; then send the vault events.
+  - Restore: the 003.2 checks; build the record from the snapshot; `AddAsync`;
+    a conflict means the id is already stored (the `ExistsAsync` pre-check is
+    removed). Then the vault events.
+  - Save: `GetAsync(id)` (not found → `FlowInstanceNotFoundException`); check
+    the transition with `FlowStateTransitions.TryGetAction` (rejected → failure,
+    no write); for `Running` or `Paused`, a null `CurrentNodeKey` is a failure;
+    build the snapshot with the record's definition key and version; write,
+    encrypt with the current key; `UpdateAsync(record, stored.Revision)` with
+    the record's `DefinitionKey`, `DefinitionVersion` and `CreatedAt` copied
+    unchanged; only then dispatch the transient machine and send the vault
+    events.
+  - Get: `GetAsync`; decrypt and check (DEC-4); for `Running` or `Paused`,
+    restore the flow as in 003.2 FR-009; each call returns a new `IFlow`.
 
 ## Requirements
 - FR-001 (from parent): the vault reads and writes instances only through
   `IFlowInstanceRepository`.
 - FR-002: a save of an instance writes its snapshot, state and metadata in one
   repository call. A reader sees the record before or after that call, never a
-  mix.
+  mix. Records are immutable; `InMemoryFlowRepository` copies payload bytes on
+  write and on read.
 - FR-003: an update with a revision that is not the stored one fails with a
   `FlowInstanceConflictException` and changes nothing.
 - FR-004: adding an instance whose id is already stored fails with a
@@ -108,32 +154,41 @@ gaps 1, 4, 7, 9 and 10).
   page.
 - FR-007: every payload handed to a repository is encrypted (DEC-4).
 - FR-008: a payload that cannot be decrypted (unknown key id, wrong key,
-  altered bytes, or payload of another instance) makes the read fail with a
-  `FlowSnapshotException`. No partial instance is returned.
+  altered bytes, payload of another instance) or whose snapshot does not match
+  its record makes the read fail with a `FlowSnapshotException`. No partial
+  instance is returned.
 - FR-009: `GetInstanceAsync` rebuilds a `Running` or `Paused` instance from its
   stored snapshot, with the stored id, context and current node (same rules as
   `RestoreInstanceAsync` in 003.2).
 - FR-010: `GetSnapshotAsync` returns the decrypted snapshot of an instance in
   any state.
+- FR-011: an update never changes the stored `DefinitionKey`,
+  `DefinitionVersion` or `CreatedAt`.
+- FR-012: saving `Running` or `Paused` when the flow's `CurrentNodeKey` is null
+  fails, and nothing is written.
 - NFR-001: one contract test suite runs against every repository
   implementation in the test projects, so a new implementation proves the same
   behaviour.
 - NFR-002: tests use a fixed clock and fixed keys. No sleeps, no wall-clock
   assertions.
 - NFR-003: the Server builds for net8.0 to net11.0 and tests run on net10.0 and
-  net11.0 (parent NFR-001). AES-GCM is available on all of them.
+  net11.0 (parent NFR-001).
 
 ## Acceptance criteria
-- AC-001 (FR-002, FR-003): Given a stored instance at revision 1, when two
-  saves of it run with expected revision 1, then exactly one succeeds, the
-  other fails with a `FlowInstanceConflictException`, and the stored record is
-  the one written by the successful save, at revision 2.
+- AC-001a (FR-003): Given a stored record at revision 1, when `UpdateAsync` is
+  called twice with expected revision 1, one after the other, then the first
+  succeeds and stores revision 2, and the second fails with a
+  `FlowInstanceConflictException` and changes nothing.
+- AC-001b (FR-002, DEC-3): Given a test repository that changes the record
+  between `GetAsync` and `UpdateAsync`, when `SaveInstanceAsync` runs, then it
+  fails with a `FlowInstanceConflictException` and no vault event is sent.
 - AC-002 (FR-001, NFR-001): Given the contract test suite, when it runs against
-  `InMemoryFlowRepository` and against a second test implementation, then every
-  test passes on both.
+  `InMemoryFlowRepository` and against a second test implementation that
+  serializes records, then every test passes on both.
 - AC-003 (FR-001): Given a vault built with a test repository other than the
   in-memory one, when an instance is created, saved as `Paused` and read back,
-  then the result equals the in-memory behaviour.
+  then the read-back flow has the same id, context values and current node, and
+  its summary shows `Paused`.
 - AC-004 (FR-004): Given a stored instance, when `RestoreInstanceAsync` is
   called with a snapshot of the same id, then it fails with a
   `FlowInstanceConflictException` and the stored record does not change.
@@ -144,19 +199,22 @@ gaps 1, 4, 7, 9 and 10).
   created at known times, when `Running` instances are listed with page size
   2, then the pages hold 2, 2 and 1 summaries in creation order, the last page
   has a null cursor, and no `Paused` instance appears.
-- AC-007 (FR-006): Given a listing in progress, when an instance of the first
-  page is updated, then the next page neither repeats nor skips an instance.
-- AC-008 (FR-006): Given a page size of 0 or 501, when a listing is requested,
-  then it throws `ArgumentOutOfRangeException`. Given a cursor that was not
-  produced by the repository, then the result is a failure.
-- AC-009 (FR-007, DEC-2): Given a context field whose value is a known string,
-  when the instance is created and saved, then no payload handed to the
-  repository contains that string in UTF-8, and each record carries the id of
-  the current key.
+- AC-007 (FR-006, FR-011): Given a listing in progress, when an instance of the
+  first page is updated without a change of state, then the next page neither
+  repeats nor skips an instance.
+- AC-008 (FR-006): Given a page size of 0 or 501, when a
+  `FlowInstancePageRequest` is built, then it throws
+  `ArgumentOutOfRangeException`. Given a cursor that the repository did not
+  produce, when a listing is requested, then the result is a failure carrying
+  an `ArgumentException`.
+- AC-009 (FR-007, DEC-2): Given a context field whose value is a known ASCII
+  string of at least 16 characters, when the instance is created and saved,
+  then no payload handed to the repository contains that string in UTF-8, and
+  each record carries the id of the current key.
 - AC-010 (FR-008): Given a stored record, when its payload is decrypted with
-  another key, when one byte of the payload is changed, or when the payload is
-  moved to a record with another id, then the read fails with a
-  `FlowSnapshotException`.
+  another key, when one byte of the payload is changed, when the payload is
+  moved to a record with another id, or when the record's state is changed in
+  storage, then the read fails with a `FlowSnapshotException`.
 - AC-011 (FR-008): Given a record encrypted with key A, when the current key
   becomes B and the provider still knows A, then the record is read with A and
   the next save encrypts it with B.
@@ -164,68 +222,115 @@ gaps 1, 4, 7, 9 and 10).
   `GetInstanceAsync` is called and the flow is run, then the first node executed
   is N.
 - AC-013 (FR-010, DEC-9): Given a stored `Completed` instance, when
-  `GetInstanceAsync` is called, then it fails; when `GetSnapshotAsync` is
-  called, then it returns the snapshot with the stored context values and a
-  null current node.
+  `GetInstanceAsync` is called, then it fails without an exception and the
+  message names the state; when `GetSnapshotAsync` is called, then it returns
+  the snapshot with the stored context values and a null current node.
 - AC-014 (DEC-8, NFR-002): Given a vault with a fixed clock, when an instance is
   created and later saved, then its summary shows the creation time and the
-  update time from that clock.
+  update time from that clock, and the snapshot's `GeneratedAt` is the clock
+  time.
+- AC-015 (FR-011): Given a stored record, when it is updated, then its
+  `DefinitionKey`, `DefinitionVersion` and `CreatedAt` are unchanged (contract
+  suite).
+- AC-016 (FR-012): Given a flow whose `CurrentNodeKey` is null, when it is saved
+  as `Running` or `Paused`, then the save fails and the stored record does not
+  change.
+- AC-017 (DEC-11): Given a save that the state machine rejects, or that fails
+  in the repository, then no vault event and no state machine event is sent.
 
 ## API impact
 All changes are in `Magnett.Automation.Server`, which is unreleased (`0.1.0`,
 target `1.0.0`, parent D-1). Breaking changes are allowed there; the release
-entry is written in 003.6. Core does not change.
+entry is written in 003.6, as the parent decided. Core does not change.
 
 - Breaking:
   - `IFlowRepository` is removed. Replaced by `IFlowInstanceRepository`:
-    `AddAsync(FlowInstanceRecord)`, `GetAsync(Guid)`,
-    `UpdateAsync(FlowInstanceRecord, long expectedRevision)`,
-    `ListByStateAsync(FlowState, FlowInstancePageRequest)`. `GetStateAsync`,
-    `UpdateStateAsync`, `ExistsAsync` and `DeleteAsync` have no use case and are
-    not kept. Migration: implement the new contract; run the contract test
-    suite against it.
+    `AddAsync(FlowInstanceRecord, CancellationToken)`,
+    `GetAsync(Guid, CancellationToken)`,
+    `UpdateAsync(FlowInstanceRecord, long expectedRevision, CancellationToken)`,
+    `ListByStateAsync(FlowState, FlowInstancePageRequest, CancellationToken)`.
+    `GetStateAsync`, `UpdateStateAsync`, `ExistsAsync` and `DeleteAsync` have no
+    use case and are not kept (see OQ-A). Migration: implement the new
+    contract; run the contract test suite against it.
   - `InMemoryFlowRepository` implements `IFlowInstanceRepository`.
   - `FlowVault` constructor and `Create` take an `IKeyProvider` and an optional
-    `TimeProvider`. The `Create` overload without a repository is removed (DEC-7).
-    Migration: pass `InMemoryFlowRepository.Create()` explicitly.
+    `TimeProvider`. The `Create` overload without a repository is removed
+    (DEC-7). Migration: pass `InMemoryFlowRepository.Create()` explicitly.
   - `IFlowVault.GetRunningInstancesAsync` is replaced by
     `ListInstancesAsync(FlowState, FlowInstancePageRequest, CancellationToken)`,
     which returns `Result<FlowInstancePage>`. Migration: list `Running` and
     follow `NextCursor`.
-  - `IFlowVault.GetInstanceAsync` fails for a finished instance (DEC-9).
+  - `IFlowVault.GetInstanceAsync` fails for a finished instance (DEC-9) and
+    returns a new `IFlow` on each call; a pause request made on an earlier
+    `IFlow` is not kept.
+  - `CreateInstanceAsync` and `SaveInstanceAsync` fail for a context that the
+    snapshot rejects (generic, nested or scoped fields, 003.1).
+  - Every `FlowVault` test that mocks `IFlowRepository` is rewritten against the
+    new contract.
 - Added:
   - `IFlowVault.GetSnapshotAsync(Guid, CancellationToken)` (FR-010).
   - `FlowInstanceRecord`, `FlowInstanceSummary`, `FlowInstancePage`,
     `FlowInstancePageRequest`.
-  - `IKeyProvider` (current key and key by id, both async) and `SnapshotKey`
-    (id and 32 bytes of key material).
+  - `IKeyProvider` (current key and key by id, both async with a
+    `CancellationToken`) and `SnapshotKey`. `SnapshotKey` is a class, not a
+    record; it validates a non-empty key id and exactly 32 bytes of key
+    material, and its `ToString` never prints the material.
   - `FlowInstanceNotFoundException`, `FlowInstanceConflictException`.
+  - Optional `TimeProvider` parameter on `FlowSnapshotBuilder.Build`
+    (non-breaking).
 - Every new public type and member has an XML doc comment (parent D-8).
+
+## Test assets
+- An abstract contract suite in
+  `test/Magnett.Automation.Server.UnitTest/Repositories/`, run by
+  `InMemoryFlowRepository` and by a second fake that serializes records.
+- A fixed `TimeProvider` fake and a fixed `IKeyProvider` fake in the test
+  project's `Fakes/` folder. No new package is added.
 
 ## Edge cases
 - Save of an id that is not stored: not-found failure (AC-005).
-- Two saves at the same time: one conflict (AC-001).
-- A save that the state machine rejects: a failure, no write, the revision does
-  not change (as in 003.2).
+- Two saves at the same time: one conflict (AC-001a, AC-001b).
+- A save that the state machine rejects: a failure, no write, no event, the
+  revision does not change (AC-017).
 - The key provider fails or returns no current key: the operation fails and
   nothing is written.
 - An empty page: no summaries and a null cursor.
-- An instance created and listed in the same tick: the id breaks the tie in the
-  order.
+- An instance created and listed in the same tick: the id breaks the tie.
+
+## Risks
+- Replaying an older payload of the same instance, together with its older
+  metadata, is not detected; the revision is in clear and is not authenticated.
+- Random nonces: a key must be rotated well before 2^32 writes.
+- Without deletion, finished instances grow without limit (OQ-A).
 
 ## Open questions
 - [x] OQ-007: Resolved by DEC-1.
 - [x] OQ-010: Resolved by DEC-7.
 - [x] Paging: resolved by DEC-6.
-- [x] OQ-017 (from 003.2): resolved by DEC-3.
+- [x] OQ-017 (from 003.2): resolved by DEC-3 and DEC-11.
 - [x] Encryption mandatory or optional: mandatory (DEC-4). Decided by the
       maintainer on 2026-12-13.
 - [x] Listing returns `IFlow` or summaries: summaries (DEC-5). Decided by the
       maintainer on 2026-12-13.
+- [ ] OQ-A: Without `DeleteAsync`, finished instances grow without limit. Is
+      retention or deletion in scope for v1, and which spec owns it?
+- [ ] OQ-B: Must the 003.5 history be written in the same atomic call as the
+      instance update? If so, the repository contract should leave room for it
+      now.
+- [ ] OQ-C: Is "last writer wins" between callers holding an old `IFlow`
+      acceptable for v1 (DEC-3)? If not, `SaveInstanceAsync` takes an expected
+      revision and the vault returns it with each instance.
 
 ## Exceptions to the constitution
-- None
+- None. The Server release entry is written in 003.6 by parent D-1.
 
 ## Changelog
+- 2026-12-13: architect review applied. AC-001 split into a contract test and a
+  vault test; DEC-3 states that it does not detect a stale `IFlow`; DEC-10
+  (failure model) and DEC-11 (vault sequences, events after the write) added;
+  encryption authenticates the key id and checks the record metadata after
+  decryption; FR-011, FR-012, AC-015 to AC-017, test assets and risks added;
+  `FlowSnapshotBuilder.Build` gains an optional `TimeProvider`. Status back to
+  `draft` for OQ-A, OQ-B and OQ-C.
 - 2026-12-13: spec detailed from the skeleton. Encryption mandatory and listing
-  by summaries decided by the maintainer; DEC-1 to DEC-9 proposed for review.
+  by summaries decided by the maintainer.
