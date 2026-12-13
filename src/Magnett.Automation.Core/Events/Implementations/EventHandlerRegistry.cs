@@ -294,11 +294,31 @@ public sealed class EventHandlerRegistry : IEventHandlerRegistry, IDisposable
         var registry = new EventHandlerRegistry(logger, serviceProvider);
         
         var allHandlers = AppDomain.CurrentDomain.GetAssemblies()
-            .SelectMany(assembly => assembly.GetTypes())
+            .SelectMany(DiscoverableTypes)
             .Where(IsValidEventHandler);
-        
+
         registry.RegisterMany(allHandlers);
-        
+
         return registry;
+    }
+
+    /// <summary>
+    /// Returns the types of <paramref name="assembly"/> that auto-discovery can inspect.
+    /// </summary>
+    internal static IEnumerable<Type> DiscoverableTypes(Assembly assembly)
+    {
+        // A dynamic assembly (for example a mocking proxy assembly) may be emitting a type while it
+        // is scanned, and GetTypes then throws. Handlers are not declared in dynamic assemblies.
+        if (assembly.IsDynamic) return [];
+
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException exception)
+        {
+            // A type that cannot load cannot be a handler; the others are still valid.
+            return exception.Types.OfType<Type>();
+        }
     }
 } 

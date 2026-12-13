@@ -65,6 +65,27 @@ public class EventHandlerRegistryTest : IDisposable
         Assert.Contains(typeof(AnotherTestEventHandler), handlers);
     }
 
+    [Fact]
+    public void DiscoverableTypes_WhenAssemblyIsDynamic_ReturnsNoTypes()
+    {
+        // A dynamic assembly, such as a mocking proxy assembly, can be emitting types while it is scanned.
+        var assembly = new AssemblyFake([typeof(TestEventHandler)], isDynamic: true, failingTypes: false);
+
+        var types = EventHandlerRegistry.DiscoverableTypes(assembly);
+
+        Assert.Empty(types);
+    }
+
+    [Fact]
+    public void DiscoverableTypes_WhenSomeTypesFailToLoad_ReturnsLoadableTypes()
+    {
+        var assembly = new AssemblyFake([typeof(TestEventHandler)], isDynamic: false, failingTypes: true);
+
+        var types = EventHandlerRegistry.DiscoverableTypes(assembly);
+
+        Assert.Equal([typeof(TestEventHandler)], types);
+    }
+
     #endregion
 
     #region Register Tests

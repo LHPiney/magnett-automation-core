@@ -40,6 +40,7 @@ v.2.0.0 (Unreleased)
 - Breaking: IFlow gains Pause() and Resume() (both return Result) and CurrentNodeKey. IFlowRunner gains RequestPause() and Resume() (both return Result). Implementers outside this repository add the members. Migration: call Pause() or Resume() on the flow, then save the state through IFlowVault.
 - Breaking: FlowRunnerBase takes an ILogger instead of ILogger<FlowRunnerBase>, and an optional startNodeKey. FlowRunner.Create takes an ILogger instead of ILogger<FlowRunner>. Subclasses change the logger type.
 - Added: FlowRunnerBase exposes the protected IsPauseRequested property, so subclasses can honour a pause request before each node.
+- Fix: EventHandlerRegistry.CreateWithAutoDiscovery skips dynamic assemblies and ignores types that fail to load, instead of throwing a ReflectionTypeLoadException.
 - Breaking: FlowRunner.Create has a new overload that takes a start node key, and Machine.CreateAsync has a new overload that takes an initial state. A literal null as the second argument becomes ambiguous; name the parameter.
 - Breaking: FlowRunner.Start checks a pending pause request before each node. Its signature is unchanged; the behaviour changes only when a pause is pending.
 - Added: Flow.Create(Guid id, IFlowRunner runner) keeps the id it is given.
