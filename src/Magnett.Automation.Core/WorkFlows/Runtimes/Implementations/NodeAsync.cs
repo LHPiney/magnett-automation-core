@@ -56,7 +56,7 @@ public abstract class NodeAsync : NodeBase, INodeAsync
             }
         }
         
-        return result!;
+        return result!; // assigned in try or catch
     }
     
     /// <summary>

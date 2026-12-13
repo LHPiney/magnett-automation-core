@@ -119,7 +119,7 @@ public class Machine : EventEmitterEntity, IMachine
     /// <returns>The created machine.</returns>
     /// <exception cref="ArgumentNullException"></exception>
     /// <exception cref="InvalidMachineDefinitionException"></exception>
-    public async static Task<IMachine> CreateAsync(IMachineDefinition? definition, IEventBus? eventBus = null)
+    public async static Task<IMachine> CreateAsync(IMachineDefinition definition, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         
@@ -143,7 +143,7 @@ public class Machine : EventEmitterEntity, IMachine
     /// <returns>The machine, positioned in <paramref name="initialState"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="initialState"/> is null.</exception>
     /// <exception cref="StateNotFoundException"><paramref name="initialState"/> is not a state of <paramref name="definition"/>.</exception>
-    public static Task<IMachine> CreateAsync(IMachineDefinition? definition, CommonNamedKey? initialState, IEventBus? eventBus = null)
+    public static Task<IMachine> CreateAsync(IMachineDefinition definition, CommonNamedKey initialState, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(initialState);

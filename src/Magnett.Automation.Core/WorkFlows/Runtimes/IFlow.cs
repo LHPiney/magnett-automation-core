@@ -1,8 +1,6 @@
 ﻿using System.Threading;
-using Magnett.Automation.Core.WorkFlows.Runtimes.Enumerations;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes;
-
 
 /// <summary>
 /// Defines the interface for a flow in the workflow runtime.
@@ -14,17 +12,10 @@ public interface IFlow
     /// </summary>
     Guid Id { get; }
 
-
     /// <summary>
     /// Gets the context associated with the flow.
     /// </summary>
     Context Context { get; }
-
-    /// <summary>
-    /// Gets the current state of the flow.
-    /// </summary>
-    FlowState State { get; }
-
 
     /// <summary>
     /// Runs the flow, executing the nodes in the workflow until completion or cancellation.

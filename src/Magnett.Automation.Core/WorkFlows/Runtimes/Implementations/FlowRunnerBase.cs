@@ -4,7 +4,6 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
 using Magnett.Automation.Core.WorkFlows.Definitions;
-using Magnett.Automation.Core.WorkFlows.Runtimes.Enumerations;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Factories;
 using Microsoft.Extensions.Logging;
 

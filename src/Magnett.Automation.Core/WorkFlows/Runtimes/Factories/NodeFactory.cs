@@ -3,7 +3,7 @@ using Magnett.Automation.Core.WorkFlows.Definitions;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes.Factories;
 
-internal static class NodeFactory
+public static class NodeFactory
 {
     public static INodeBase CreateNode(INodeDefinition nodeDefinition, IEventBus? eventBus)
     {

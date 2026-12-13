@@ -1,4 +1,4 @@
-﻿namespace Magnett.Automation.Core.WorkFlows.Runtimes.Enumerations;
+﻿namespace Magnett.Automation.Core.WorkFlows.Runtimes;
 
 /// <summary>
 /// Represents the state of a node in the workflow runtime.

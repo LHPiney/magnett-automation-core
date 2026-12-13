@@ -3,7 +3,6 @@ using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
 using Magnett.Automation.Core.StateMachines;
 using Magnett.Automation.Core.StateMachines.Builders;
-using Magnett.Automation.Core.WorkFlows.Runtimes.Enumerations;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Events;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
@@ -18,7 +17,7 @@ public abstract class NodeBase(CommonNamedKey key, IEventBus? eventBus): EventEm
     /// <summary>
     /// Gets the current state-machine state, or <see langword="null"/> before initialization.
     /// </summary>
-    protected IState? CurrentNodeState => States?.Current;
+    protected IState? CurrentState => States?.Current;
 
     /// <summary>
     /// Gets the state machine that manages this node's lifecycle.
@@ -28,7 +27,7 @@ public abstract class NodeBase(CommonNamedKey key, IEventBus? eventBus): EventEm
     /// <summary>
     /// Gets the node's current lifecycle state.
     /// </summary>
-    public NodeState State =>  NodeState.WithName(CurrentNodeState?.Key);
+    public NodeState State =>  NodeState.WithName(CurrentState?.Key);
 
     /// <summary>
     /// Gets the key identifying this node.
@@ -38,7 +37,7 @@ public abstract class NodeBase(CommonNamedKey key, IEventBus? eventBus): EventEm
     /// <summary>
     /// Gets a value indicating whether the node's state machine has been initialized.
     /// </summary>
-    public bool IsInitialized => States is not null && CurrentNodeState is not null;
+    public bool IsInitialized => States is not null && CurrentState is not null;
 
     /// <summary>
     /// Initializes a node with the specified name and optional event bus.
