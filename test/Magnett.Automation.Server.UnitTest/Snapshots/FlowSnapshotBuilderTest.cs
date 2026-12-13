@@ -35,6 +35,33 @@ public class FlowSnapshotBuilderTest
             3);
     }
 
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public void Build_WhenTimeProviderGiven_UsesItForGeneratedAt()
+    {
+        // Arrange
+        var now = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
+
+        // Act
+        var result = FlowSnapshotBuilder.Build(
+            Guid.Parse("2f6c0000-0000-0000-0000-000000000001"),
+            NewContext(),
+            FlowState.Running,
+            null,
+            "order-approval",
+            3,
+            new FixedClock(now));
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        var snapshot = Assert.IsType<FlowSnapshot>(result.Value);
+        Assert.Equal(now.UtcDateTime, snapshot.GeneratedAt);
+    }
+
     [Fact]
     public async Task Build_WhenSubcontextRefersToAncestor_ReturnsFlowSnapshotExceptionFailure()
     {

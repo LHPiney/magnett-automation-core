@@ -25,6 +25,7 @@ public static class FlowSnapshotBuilder
     /// <param name="currentNode">Key of the node that runs next, or null when the flow has finished.</param>
     /// <param name="definitionKey">Key of the flow definition.</param>
     /// <param name="definitionVersion">Version of the flow definition.</param>
+    /// <param name="timeProvider">Clock for the generation time, or null to use <see cref="TimeProvider.System"/>.</param>
     /// <returns>The snapshot, or a failure carrying a <see cref="FlowSnapshotException"/>.</returns>
     public static Result<FlowSnapshot> Build(
         Guid instanceId,
@@ -32,7 +33,8 @@ public static class FlowSnapshotBuilder
         FlowState state,
         CommonNamedKey? currentNode,
         string definitionKey,
-        int definitionVersion)
+        int definitionVersion,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -57,7 +59,7 @@ public static class FlowSnapshotBuilder
             definitionVersion,
             root.Id,
             root.CreatedAt,
-            DateTime.UtcNow,
+            (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime,
             nodes));
     }
 
