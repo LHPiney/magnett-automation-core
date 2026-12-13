@@ -2,7 +2,7 @@
 id: 003.3
 parent: 003
 depends-on: [003.1, 003.2]
-status: draft            # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: reviewed            # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -40,7 +40,8 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
 - The history read model and its vault API (003.5). 003.3 only stores the
   transitions and reads them back at repository level.
 - Which events stay in v1, new events, and the release entry (003.6). No event
-  is added in 003.3.
+  is added in 003.3. In particular, a purge sends no event in 003.3; 003.6
+  decides the purge event (constitution section 4).
 - Automatic retention policies. 003.3 purges one finished instance on request.
 - Removing the summary and transitions of an instance. They hold no flow data
   (DEC-2), so they are kept as history.
@@ -78,15 +79,17 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   version, times, revision, key id) and transitions are stored in clear by
   design, so they can be queried; only the snapshot is encrypted.
 - DEC-3 (OQ-017 of 003.2, OQ-C): Optimistic concurrency, visible to the
-  caller. Every record has a `Revision`. `AddAsync` stores revision 1.
-  `UpdateAsync(record, expectedRevision)` and `PurgeAsync(id,
-  expectedRevision)` succeed only when the stored revision equals
-  `expectedRevision`. An update ignores `record.Revision` and stores
-  `expectedRevision + 1`. The vault returns each instance as a
+  caller. Every record has a `Revision`. `AddAsync` ignores `record.Revision`
+  and stores revision 1. `UpdateAsync(record, expectedRevision, ...)` and
+  `PurgeAsync(id, expectedRevision, ...)` succeed only when the stored revision
+  equals `expectedRevision`; both ignore `record.Revision` and store
+  `expectedRevision + 1`. `UpdateAsync` on a purged record fails with a
+  `FlowInstanceConflictException`. The vault returns each instance as a
   `FlowInstance` (the `IFlow` and the revision it was read at), and
   `SaveInstanceAsync` takes that `FlowInstance`. A save made with an instance
   read before another save fails with a conflict, so no update is lost. After a
-  conflict, the orchestrator reloads the instance with `GetInstanceAsync`.
+  conflict, the orchestrator reloads the instance with `GetInstanceAsync`. The
+  revision is an optimistic-concurrency token, not a security boundary.
 - DEC-4: Encryption is mandatory. `FlowVault` requires an `IKeyProvider` and
   fails at construction when `AesGcm.IsSupported` is false. The algorithm is
   AES-256-GCM with a random 12-byte nonce per write and a 16-byte tag. The
@@ -96,7 +99,8 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   record or relabelled with another key fails to decrypt. After decryption the
   vault checks that the snapshot's instance id, state, and definition key and
   version equal the record's; a mismatch is a `FlowSnapshotException`, so a
-  change to the clear metadata is detected.
+  change to the clear metadata is detected. The vault decrypts and checks
+  before every read and before every purge.
 - DEC-5 (listing): The vault lists summaries, not `IFlow`. A summary has the
   instance id, state, definition key and version, revision, creation and update
   times, and the purge time (null while the snapshot is stored). To work with
@@ -111,85 +115,106 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
 - DEC-7 (OQ-010): `FlowVault.Create(registry, eventBus, logger)`, which
   hard-codes `InMemoryFlowRepository`, is removed. `InMemoryFlowRepository`
   stays public for tests and development, and the host passes it explicitly.
-- DEC-8 (time): The vault takes a `TimeProvider` for creation, update and
-  transition times, so tests control the clock (`.claude/rules/testing.md`). It
-  defaults to `TimeProvider.System`. `FlowSnapshotBuilder.Build` gains an
-  optional `TimeProvider` for `GeneratedAt`, and the vault passes its own. The
-  vault truncates times to whole microseconds before writing, so database
-  precision cannot reorder the cursor. A restored record's `CreatedAt` is the
-  restore time. Event timestamps keep `DateTime.UtcNow`; moving them to the
-  clock belongs to 003.6.
+- DEC-8 (time): The vault takes a `TimeProvider` for creation, update,
+  transition and purge times, so tests control the clock
+  (`.claude/rules/testing.md`). It defaults to `TimeProvider.System`. A purge
+  sets `UpdatedAt` to `PurgedAt`. `FlowSnapshotBuilder.Build` gains an optional
+  `TimeProvider` for `GeneratedAt`, and the vault passes its own. The vault
+  truncates times to whole microseconds before writing, so database precision
+  cannot reorder the cursor. A restored record's `CreatedAt` is the restore
+  time. Event timestamps keep `DateTime.UtcNow`; moving them to the clock
+  belongs to 003.6.
 - DEC-9: A finished instance (`Completed` or `Failed`) has no node to run, so
   `GetInstanceAsync` cannot rebuild it as an `IFlow`. It returns a failure,
-  with no exception, whose message names the state. The data of any instance is
-  read with `GetSnapshotAsync`, which returns the decrypted `FlowSnapshot`.
-  `FlowSnapshotRestorer` (003.1) rebuilds its context.
+  with no exception, whose message names the state. The data of any instance
+  that is not purged is read with `GetSnapshotAsync`, which returns the
+  decrypted `FlowSnapshot`. `FlowSnapshotRestorer` (003.1) rebuilds its context.
 - DEC-10 (failure model): Repository and key provider methods take a
   `CancellationToken` and return `Result` or `Result<T>`. A not-found or
   conflict outcome is a failure carrying `FlowInstanceNotFoundException` or
   `FlowInstanceConflictException`; it is not thrown. Invalid arguments (a null
-  record, a page size out of range) throw, as programmer errors
-  (`.claude/rules/coding-standards.md`).
-- DEC-11 (vault sequences): side effects happen only after a successful write,
-  so a failed or conflicting save leaves no trace in events or in the state
-  machine events (OQ-016 of 003.2).
+  record, a page size out of range, a transition that does not match its
+  record) throw, as programmer errors (`.claude/rules/coding-standards.md`).
+- DEC-11 (vault sequences): success and state-change events, and the state
+  machine dispatch, happen only after a successful write (OQ-016 of 003.2). A
+  failed or conflicting write sends only the existing failure event
+  (`FlowInstanceSaveFailedEvent` for save and restore,
+  `FlowInstanceCreationFailedEvent` for create), as in 003.2 AC-013. The event
+  set is revisited in 003.6.
   - Create: get the latest definition; build the snapshot (`Running`, initial
     node); write, encrypt; `AddAsync` with the transition none → `Running`;
     then send the vault events. Returns the `FlowInstance` at revision 1.
-  - Restore: the 003.2 checks; build the record from the snapshot; `AddAsync`
-    with the transition none → snapshot state; a conflict means the id is
-    already stored (the `ExistsAsync` pre-check is removed). Then the vault
-    events. Returns the `FlowInstance` at revision 1.
+  - Restore: the 003.2 checks; encrypt the caller's snapshot as given, so it
+    keeps its `GeneratedAt`; build the record from it; `AddAsync` with the
+    transition none → snapshot state; a conflict means the id is already
+    stored, purged or not (the `ExistsAsync` pre-check is removed). Then the
+    vault events. Returns the `FlowInstance` at revision 1.
   - Save: `GetAsync(id)` (not found → `FlowInstanceNotFoundException`); the
     stored revision differs from the instance revision → conflict, no write;
-    check the transition with `FlowStateTransitions.TryGetAction` (rejected →
-    failure, no write); for `Running` or `Paused`, a null `CurrentNodeKey` is a
-    failure; build the snapshot with the record's definition key and version;
-    write, encrypt with the current key; `UpdateAsync(record,
-    instance.Revision)` with the record's `DefinitionKey`, `DefinitionVersion`
-    and `CreatedAt` copied unchanged, and with the transition stored state →
-    new state when the state changes; only then dispatch the transient machine
-    and send the vault events. Returns the `FlowInstance` at the new revision.
-  - Get: `GetAsync`; decrypt and check (DEC-4); for `Running` or `Paused`,
-    restore the flow as in 003.2 FR-009; each call returns a new `IFlow`.
+    the stored record is purged → failure naming the purge, no write; when the
+    state changes, check it with `FlowStateTransitions.TryGetAction` (rejected
+    → failure, no write); saving the stored state again needs no check (003.2);
+    for `Running` or `Paused`, a null `CurrentNodeKey` is a failure; build the
+    snapshot with the record's definition key and version; write, encrypt with
+    the current key; `UpdateAsync(record, instance.Revision, transition)` with
+    the record's `DefinitionKey`, `DefinitionVersion` and `CreatedAt` copied
+    unchanged, and with the transition stored state → new state only when the
+    state changes; only then dispatch the transient machine and send the vault
+    events. Returns a `FlowInstance` with the same `IFlow` and the new
+    revision.
+  - Get and GetSnapshot: `GetAsync`; `PurgedAt` set → failure naming the
+    purge, no decryption; decrypt and check (DEC-4); for `GetInstanceAsync`, a
+    finished state is a failure (DEC-9), and `Running` or `Paused` is restored
+    as in 003.2 FR-009; each call returns a new `IFlow`.
   - Purge: `GetAsync`; a state other than `Completed` or `Failed` → failure,
-    nothing changed; already purged → success, nothing changed;
-    `PurgeAsync(id, stored.Revision, purgedAt)`, which removes the payload,
-    sets the purge time and stores the next revision in one call.
-- DEC-12 (OQ-B, transitions): `AddAsync` and `UpdateAsync` take the
-  transitions to append, and the repository writes them in the same atomic
-  call as the record. A transition (`FlowInstanceTransition`) has the instance
-  id, the previous state (null at creation or restore), the new state, the
-  revision it produced and the time. The repository reads them back with
-  `GetTransitionsAsync(id)`, in revision order. The vault API for history, and
-  any field 003.5 needs, are added in 003.5 before the 1.0.0 release.
+    nothing changed; already purged → success without calling `PurgeAsync`;
+    decrypt and check (DEC-4), a mismatch is a `FlowSnapshotException` and
+    nothing is purged; `PurgeAsync(id, stored.Revision, purgedAt)`, which
+    removes the payload, sets `PurgedAt` and `UpdatedAt` and stores the next
+    revision in one call. `PurgeAsync` does not check the state; the vault
+    does. A purge appends no transition, because it changes no state. A purge
+    that loses a race to a save fails with `FlowInstanceConflictException`.
+- DEC-12 (OQ-B, transitions): `AddAsync` takes one transition and
+  `UpdateAsync` takes an optional one, and the repository writes it in the same
+  atomic call as the record. A transition (`FlowInstanceTransition`) has the
+  instance id, the previous state (null at creation or restore), the new state,
+  the revision it produced and the time. The repository throws
+  `ArgumentException` when a transition's instance id differs from the
+  record's, or its revision differs from the revision being stored (1 for add,
+  `expectedRevision + 1` for update). The repository reads them back with
+  `GetTransitionsAsync(id)`, which returns
+  `Result<IReadOnlyList<FlowInstanceTransition>>` in revision order; a purged
+  instance keeps its transitions. This answers OQ-005 of 003.5 at storage level
+  (append-only transitions); 003.5 keeps the read model and the vault API, and
+  adds any field it needs before the 1.0.0 release.
 
 ## Requirements
 - FR-001 (from parent): the vault reads and writes instances only through
   `IFlowInstanceRepository`.
 - FR-002: a save of an instance writes its snapshot, state, metadata and
-  transitions in one repository call. A reader sees the record before or after
+  transition in one repository call. A reader sees the record before or after
   that call, never a mix. Records are immutable; `InMemoryFlowRepository`
   copies payload bytes on write and on read.
 - FR-003: an update or a purge with a revision that is not the stored one
   fails with a `FlowInstanceConflictException` and changes nothing.
-- FR-004: adding an instance whose id is already stored fails with a
-  `FlowInstanceConflictException` and changes nothing.
-- FR-005: reading, updating, purging or getting the snapshot of an id that is
-  not stored fails with a `FlowInstanceNotFoundException`.
+- FR-004: adding an instance whose id is already stored, purged or not, fails
+  with a `FlowInstanceConflictException` and changes nothing.
+- FR-005: reading, updating, purging, getting the snapshot of, or reading the
+  transitions of an id that is not stored fails with a
+  `FlowInstanceNotFoundException`.
 - FR-006: listing by state returns at most the page size of summaries, ordered
   by creation time then id, and a cursor for the next page, or null on the last
   page.
 - FR-007: every payload handed to a repository is encrypted (DEC-4).
 - FR-008: a payload that cannot be decrypted (unknown key id, wrong key,
   altered bytes, payload of another instance) or whose snapshot does not match
-  its record makes the read fail with a `FlowSnapshotException`. No partial
-  instance is returned.
+  its record makes the read or the purge fail with a `FlowSnapshotException`.
+  No partial instance is returned and nothing is purged.
 - FR-009: `GetInstanceAsync` rebuilds a `Running` or `Paused` instance from its
   stored snapshot, with the stored id, context, current node and revision (same
   rules as `RestoreInstanceAsync` in 003.2).
 - FR-010: `GetSnapshotAsync` returns the decrypted snapshot of an instance in
-  any state.
+  any state, unless it is purged.
 - FR-011: an update never changes the stored `DefinitionKey`,
   `DefinitionVersion` or `CreatedAt`.
 - FR-012: saving `Running` or `Paused` when the flow's `CurrentNodeKey` is null
@@ -199,19 +224,21 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
 - FR-014: `PurgeInstanceAsync` removes the stored snapshot of a `Completed` or
   `Failed` instance and keeps its summary and transitions. A purged instance is
   still listed by its state, with its purge time. For any other state the purge
-  fails and nothing changes. Purging twice succeeds and changes nothing.
-- FR-016: `GetSnapshotAsync` and `GetInstanceAsync` on a purged instance fail
-  without an exception, with a message that names the purge.
+  fails and nothing changes. A second purge succeeds without calling
+  `PurgeAsync`, and changes nothing.
 - FR-015: every write that creates an instance or changes its state appends one
-  transition in the same repository call. A failed or conflicting write appends
-  none.
+  transition in the same repository call. A failed or conflicting write, and a
+  purge, append none.
+- FR-016: `GetSnapshotAsync`, `GetInstanceAsync` and `SaveInstanceAsync` on a
+  purged instance fail without an exception, with a message that names the
+  purge, and write nothing.
 - NFR-001: one contract test suite runs against every repository
   implementation in the test projects, so a new implementation proves the same
   behaviour.
 - NFR-002: tests use a fixed clock and fixed keys. No sleeps, no wall-clock
   assertions.
 - NFR-003: the Server builds for net8.0 to net11.0 and tests run on net10.0 and
-  net11.0 (parent NFR-001).
+  net11.0 (parent NFR-001). Verified by the CI build matrix (manual check).
 
 ## Acceptance criteria
 - AC-001a (FR-003): Given a stored record at revision 1, when `UpdateAsync` is
@@ -221,18 +248,21 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
 - AC-001b (FR-013, DEC-3): Given an instance read at revision 1 by two callers,
   when the first saves it and then the second saves its copy, then the first
   save returns revision 2 and the second fails with a
-  `FlowInstanceConflictException`, the stored record is the first caller's, and
-  no vault event is sent for the second save.
-- AC-001c (FR-002, DEC-3): Given a test repository that changes the record
+  `FlowInstanceConflictException`, the stored record is the first caller's, no
+  success or state-change event and no state machine event is sent for the
+  second save, and a `FlowInstanceSaveFailedEvent` is sent.
+- AC-001c (FR-013, DEC-3): Given a test repository that changes the record
   between `GetAsync` and `UpdateAsync`, when `SaveInstanceAsync` runs, then it
-  fails with a `FlowInstanceConflictException` and no vault event is sent.
+  fails with a `FlowInstanceConflictException`, no success or state-change
+  event and no state machine event is sent, and a
+  `FlowInstanceSaveFailedEvent` is sent.
 - AC-002 (FR-001, NFR-001): Given the contract test suite, when it runs against
   `InMemoryFlowRepository` and against a second test implementation that
   serializes records, then every test passes on both.
 - AC-003 (FR-001): Given a vault built with a test repository other than the
   in-memory one, when an instance is created, saved as `Paused` and read back,
   then the read-back flow has the same id, context values and current node, and
-  its summary shows `Paused` at revision 2.
+  listing `Paused` returns its summary at revision 2.
 - AC-004 (FR-004): Given a stored instance, when `RestoreInstanceAsync` is
   called with a snapshot of the same id, then it fails with a
   `FlowInstanceConflictException` and the stored record does not change.
@@ -270,9 +300,9 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   message names the state; when `GetSnapshotAsync` is called, then it returns
   the snapshot with the stored context values and a null current node.
 - AC-014 (DEC-8, NFR-002): Given a vault with a fixed clock, when an instance is
-  created and later saved, then its summary shows the creation time and the
-  update time from that clock, and the snapshot's `GeneratedAt` and the
-  transitions use the clock time.
+  created, later saved and then purged, then its summary shows the creation,
+  update and purge times from that clock, and the snapshot's `GeneratedAt` and
+  the transitions use the clock time.
 - AC-015 (FR-011): Given a stored record, when it is updated, then its
   `DefinitionKey`, `DefinitionVersion` and `CreatedAt` are unchanged (contract
   suite).
@@ -280,21 +310,39 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   as `Running` or `Paused`, then the save fails and the stored record does not
   change.
 - AC-017 (DEC-11): Given a save that the state machine rejects, or that fails
-  in the repository, then no vault event and no state machine event is sent.
+  in the repository, then no success or state-change event and no state
+  machine event is sent, and a `FlowInstanceSaveFailedEvent` is sent.
 - AC-018 (FR-014, FR-016): Given a `Completed` instance, when it is purged,
   then listing `Completed` instances still returns its summary with the purge
-  time, its transitions are unchanged, and `GetSnapshotAsync` fails with a
+  time, its transitions are unchanged, and `GetSnapshotAsync`,
+  `GetInstanceAsync` and `SaveInstanceAsync` fail without an exception, with a
   message that names the purge. Given a `Running` or `Paused` instance, when
   its purge is requested, then it fails and the instance is unchanged.
-- AC-021 (FR-014): Given a purged instance, when the repository record is
-  read, then it has no payload; when it is purged again, then the result is a
-  success and the revision does not change.
 - AC-019 (FR-015, DEC-12): Given an instance created, saved as `Paused`, saved
   again as `Paused` and saved as `Running`, when its transitions are read from
   the repository, then they are none → `Running` (revision 1), `Running` →
   `Paused` (revision 2) and `Paused` → `Running` (revision 4), in that order.
-- AC-020 (FR-015): Given an update that fails with a conflict, when the
-  transitions are read, then none was appended by it (contract suite).
+- AC-020 (FR-015): Given an update that fails with a conflict, and a purge,
+  when the transitions are read, then neither appended one (contract suite).
+- AC-021 (FR-014): Given a purged instance, when `PurgeInstanceAsync` is called
+  again, then it succeeds and the stored revision and `PurgedAt` do not change.
+- AC-022 (FR-003, DEC-3): Given a stored record, when `PurgeAsync` is called
+  with a stale revision, or `UpdateAsync` is called on a purged record, then it
+  fails with a `FlowInstanceConflictException` and changes nothing (contract
+  suite).
+- AC-023 (FR-002): Given a record added with payload P, when the caller changes
+  P afterwards, or changes the payload returned by `GetAsync`, then a new
+  `GetAsync` returns the original bytes (contract suite).
+- AC-024 (FR-005, DEC-12): Given an id that is not stored, when
+  `GetTransitionsAsync` is called, then it fails with a
+  `FlowInstanceNotFoundException` (contract suite).
+- AC-025 (DEC-12, DEC-10): Given a transition whose instance id or revision
+  does not match the record being written, when `AddAsync` or `UpdateAsync` is
+  called, then it throws `ArgumentException` and nothing is written (contract
+  suite).
+- AC-026 (FR-008, DEC-4): Given a `Running` record whose state was changed to
+  `Completed` in storage, when it is purged, then the purge fails with a
+  `FlowSnapshotException` and the payload is kept.
 
 ## API impact
 All changes are in `Magnett.Automation.Server`, which is unreleased (`0.1.0`,
@@ -303,46 +351,55 @@ entry is written in 003.6, as the parent decided. Core does not change.
 
 - Breaking:
   - `IFlowRepository` is removed. Replaced by `IFlowInstanceRepository`:
-    `AddAsync(FlowInstanceRecord, IReadOnlyList<FlowInstanceTransition>,
-    CancellationToken)`, `GetAsync(Guid, CancellationToken)`,
-    `UpdateAsync(FlowInstanceRecord, long expectedRevision,
-    IReadOnlyList<FlowInstanceTransition>, CancellationToken)`,
-    `PurgeAsync(Guid, long expectedRevision, DateTime purgedAt,
-    CancellationToken)`,
-    `ListByStateAsync(FlowState, FlowInstancePageRequest, CancellationToken)`,
-    `GetTransitionsAsync(Guid, CancellationToken)`. `GetStateAsync`,
-    `UpdateStateAsync` and `ExistsAsync` have no use case and are not kept.
-    Migration: implement the new contract; run the contract test suite against
-    it.
+    - `Task<Result> AddAsync(FlowInstanceRecord, FlowInstanceTransition,
+      CancellationToken)`
+    - `Task<Result<FlowInstanceRecord>> GetAsync(Guid, CancellationToken)`
+    - `Task<Result> UpdateAsync(FlowInstanceRecord, long expectedRevision,
+      FlowInstanceTransition?, CancellationToken)`
+    - `Task<Result> PurgeAsync(Guid, long expectedRevision, DateTime purgedAt,
+      CancellationToken)`
+    - `Task<Result<FlowInstancePage>> ListByStateAsync(FlowState,
+      FlowInstancePageRequest, CancellationToken)`
+    - `Task<Result<IReadOnlyList<FlowInstanceTransition>>>
+      GetTransitionsAsync(Guid, CancellationToken)`
+
+    `GetStateAsync`, `UpdateStateAsync` and `ExistsAsync` have no use case and
+    are not kept. Migration: implement the new contract; run the contract test
+    suite against it.
   - `InMemoryFlowRepository` implements `IFlowInstanceRepository`.
   - `FlowVault` constructor and `Create` take an `IKeyProvider` and an optional
     `TimeProvider`. The `Create` overload without a repository is removed
     (DEC-7). Migration: pass `InMemoryFlowRepository.Create()` explicitly.
   - `CreateInstanceAsync`, `GetInstanceAsync` and `RestoreInstanceAsync` return
-    `Result<FlowInstance>` instead of `Result<IFlow>`. Migration: use
-    `FlowInstance.Flow`, and keep the `FlowInstance` to save it.
+    `Task<Result<FlowInstance>>` instead of `Task<Result<IFlow>>`. Migration:
+    use `FlowInstance.Flow`, and keep the `FlowInstance` to save it.
   - `SaveInstanceAsync(IFlow, FlowState, CancellationToken)` becomes
     `SaveInstanceAsync(FlowInstance, FlowState, CancellationToken)` and returns
-    `Result<FlowInstance>` with the new revision. Migration: pass the instance
-    returned by the last create, get, restore or save.
+    `Task<Result<FlowInstance>>` with the same `IFlow` and the new revision.
+    Migration: pass the instance returned by the last create, get, restore or
+    save.
   - `IFlowVault.GetRunningInstancesAsync` is replaced by
     `ListInstancesAsync(FlowState, FlowInstancePageRequest, CancellationToken)`,
-    which returns `Result<FlowInstancePage>`. Migration: list `Running` and
-    follow `NextCursor`.
+    which returns `Task<Result<FlowInstancePage>>`. Migration: list `Running`
+    and follow `NextCursor`.
   - `IFlowVault.GetInstanceAsync` fails for a finished instance (DEC-9) and
     returns a new `IFlow` on each call; a pause request made on an earlier
     `IFlow` is not kept.
   - `CreateInstanceAsync` and `SaveInstanceAsync` fail for a context that the
     snapshot rejects (generic, nested or scoped fields, 003.1).
   - Every `FlowVault` test that mocks `IFlowRepository` is rewritten against the
-    new contract.
+    new contract. Tests of `FlowInstanceSaveFailedEvent` keep their assertions.
 - Added:
-  - `IFlowVault.GetSnapshotAsync(Guid, CancellationToken)` (FR-010) and
-    `IFlowVault.PurgeInstanceAsync(Guid, CancellationToken)` (FR-014).
-  - `FlowInstance`, `FlowInstanceRecord`, `FlowInstanceSummary`,
-    `FlowInstancePage`, `FlowInstancePageRequest`, `FlowInstanceTransition`.
-    `FlowInstanceRecord` and `FlowInstanceSummary` carry a nullable
-    `PurgedAt`; the record's payload is null once purged.
+  - `IFlowVault.GetSnapshotAsync(Guid, CancellationToken)` returning
+    `Task<Result<FlowSnapshot>>` (FR-010), and
+    `IFlowVault.PurgeInstanceAsync(Guid, CancellationToken)` returning
+    `Task<Result>` (FR-014).
+  - `public sealed record FlowInstance(IFlow Flow, long Revision)`; the
+    constructor throws on a null flow or a revision below 1.
+  - `FlowInstanceRecord`, `FlowInstanceSummary`, `FlowInstancePage`,
+    `FlowInstancePageRequest`, `FlowInstanceTransition`. `FlowInstanceRecord`
+    and `FlowInstanceSummary` carry a nullable `PurgedAt`; the record's payload
+    is null once purged.
   - `IKeyProvider` (current key and key by id, both async with a
     `CancellationToken`) and `SnapshotKey`. `SnapshotKey` is a class, not a
     record; it validates a non-empty key id and exactly 32 bytes of key
@@ -362,14 +419,17 @@ entry is written in 003.6, as the parent decided. Core does not change.
 ## Edge cases
 - Save of an id that is not stored: not-found failure (AC-005).
 - Two saves from the same read: one conflict (AC-001b).
-- A save that the state machine rejects: a failure, no write, no event, no
-  transition, the revision does not change (AC-017).
+- A save that the state machine rejects: a failure, no write, no success
+  event, no transition, the revision does not change (AC-017).
 - Saving the stored state again: the revision grows, no transition is appended
   (AC-019).
 - Purging an instance that is not finished: a failure (AC-018).
 - Purging twice: success, no change (AC-021).
-- Saving a purged instance: it is finished, so the state machine rejects any
-  transition (003.2) and nothing is written.
+- Saving a purged instance: failure naming the purge; nothing is written
+  (FR-016).
+- Restoring a snapshot whose id belongs to a purged record: conflict (FR-004);
+  a purged id is never reused.
+- `AddAsync` with an existing id appends no transition (FR-015).
 - The key provider fails or returns no current key: the operation fails and
   nothing is written.
 - An empty page: no summaries and a null cursor.
@@ -400,9 +460,19 @@ entry is written in 003.6, as the parent decided. Core does not change.
       conflict (DEC-3). Decided by the maintainer on 2026-12-13.
 
 ## Exceptions to the constitution
-- None. The Server release entry is written in 003.6 by parent D-1.
+- None. The Server release entry is written in 003.6 by parent D-1. The purge
+  event is deferred to 003.6 (Out of scope).
 
 ## Changelog
+- 2026-12-13: second architect review applied. Failed writes keep sending the
+  existing failure events (003.2 AC-013); same-state saves need no transition
+  check; saving, reading or updating a purged record fails; repository purge
+  semantics defined (no state check, no transition, idempotent at vault
+  level); purge decrypts and checks first; one transition per write, validated
+  by the repository; `GetTransitionsAsync` return type and not-found failure;
+  restore encrypts the caller's snapshot as given; `FlowInstance` shape and
+  return types stated; AC-022 to AC-026 added; 003.5 OQ-005 answered at
+  storage level and the purge event deferred to 003.6.
 - 2026-12-13: maintainer answers. OQ-A: purge of finished instances added,
   keeping the summary and transitions as history (FR-014, FR-016, AC-018,
   AC-021). OQ-B: transitions written atomically with the record and
