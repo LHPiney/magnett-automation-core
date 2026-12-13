@@ -154,8 +154,8 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
     stored, purged or not (the `ExistsAsync` pre-check is removed). Then the
     vault events. Returns the `FlowInstance` at revision 1.
   - Save: `GetAsync(id)` (not found → `FlowInstanceNotFoundException`); the
-    stored revision differs from the instance revision → conflict, no write;
-    the stored record is purged → failure naming the purge, no write; when the
+    stored record is purged → failure naming the purge, no write; the stored
+    revision differs from the instance revision → conflict, no write; when the
     state changes, check it with `FlowStateTransitions.TryGetAction` (rejected
     → failure, no write); saving the stored state again needs no check (003.2);
     for `Running` or `Paused`, a null `CurrentNodeKey` is a failure; build the
@@ -473,6 +473,9 @@ entry is written in 003.6, as the parent decided. Core does not change.
   event is deferred to 003.6 (Out of scope).
 
 ## Changelog
+- 2026-12-13: plan approval. Save checks the purge before the revision, so a
+  save on a purged instance reaches the purge message (FR-016, AC-018); with
+  the revision first it was always a conflict.
 - 2026-12-13: approved by the maintainer.
 - 2026-12-13: flow output after purge recorded as out of scope and deferred
   (OQ-D), at the maintainer's request.
