@@ -1,11 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.WorkFlows.Definitions;
-using Magnett.Automation.Core.WorkFlows.Runtimes;
+using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Snapshots;
 
 namespace Magnett.Automation.Server;
@@ -30,44 +29,94 @@ public interface IFlowVault
     Task<Result<int>> PublishDefinitionAsync(IFlowDefinition definition, CancellationToken ct);
     
     /// <summary>
-    /// Creates a new workflow instance from a published definition.
-    /// The instance is persisted and can be recovered later.
+    /// Creates a new workflow instance from the latest published version of a definition.
+    /// The instance is stored encrypted, at revision 1 and in the <c>Running</c> state, and can be
+    /// read back later. The vault events are sent only after the write succeeds.
     /// </summary>
-    Task<Result<IFlow>> CreateInstanceAsync(string definitionKey, Context initialContext, CancellationToken ct);
-    
+    /// <param name="definitionKey">Key of the definition.</param>
+    /// <param name="initialContext">Context of the new instance. Its fields must be storable in a snapshot.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The instance and its revision, or a failure.</returns>
+    Task<Result<FlowInstance>> CreateInstanceAsync(string definitionKey, Context initialContext, CancellationToken ct);
+
     /// <summary>
-    /// Gets a workflow instance by its unique identifier.
-    /// Returns null if the instance does not exist.
+    /// Rebuilds a <c>Running</c> or <c>Paused</c> instance from its stored snapshot, with the stored id, context
+    /// and current node. Each call returns a new flow. Fails, without an exception, when the instance is not
+    /// stored, is purged, or is <c>Completed</c> or <c>Failed</c> (read its data with
+    /// <see cref="GetSnapshotAsync"/>), and fails with a <see cref="FlowSnapshotException"/> when the stored
+    /// snapshot cannot be decrypted or does not match its record.
     /// </summary>
-    Task<Result<IFlow>> GetInstanceAsync(Guid id, CancellationToken ct);
-    
+    /// <param name="id">Identifier of the instance.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The flow and the revision it was read at, or a failure.</returns>
+    Task<Result<FlowInstance>> GetInstanceAsync(Guid id, CancellationToken ct);
+
     /// <summary>
-    /// Gets all currently running workflow instances.
-    /// Useful for monitoring and management operations.
+    /// Gets the decrypted snapshot of an instance in any state. Fails when the instance is not stored or is
+    /// purged, and fails with a <see cref="FlowSnapshotException"/> when the stored snapshot cannot be
+    /// decrypted or does not match its record. It sends no event.
     /// </summary>
-    Task<Result<IEnumerable<IFlow>>> GetRunningInstancesAsync(CancellationToken ct);
-    
+    /// <param name="id">Identifier of the instance.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The snapshot, or a failure.</returns>
+    Task<Result<FlowSnapshot>> GetSnapshotAsync(Guid id, CancellationToken ct);
+
     /// <summary>
-    /// Stores the flow and moves its stored state to <paramref name="state"/>.
-    /// The transition from the stored state is validated by the state machine. Saving the
-    /// stored state again stores the flow and succeeds. A transition that is not allowed,
-    /// or a failed storage write, returns a failure and leaves the stored state unchanged.
+    /// Lists the instances in a state, page by page, ordered by creation time and then by id. A purged
+    /// instance is still listed, with its purge time. To work with an instance, ask for it by id. It sends
+    /// no event.
     /// </summary>
     /// <remarks>
-    /// Breaking change in Core 2.0.0 / Server 1.0.0. Migration: pass the target
-    /// <see cref="FlowState"/> explicitly. The previous overload took only the flow.
+    /// Replaces <c>GetRunningInstancesAsync</c>. Migration: list <see cref="FlowState.Running"/> and follow
+    /// <see cref="FlowInstancePage.NextCursor"/> until it is null.
     /// </remarks>
-    Task<Result> SaveInstanceAsync(IFlow flow, FlowState state, CancellationToken ct);
-    
+    /// <param name="state">State to list.</param>
+    /// <param name="request">Page size and cursor.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>One page of summaries, or a failure.</returns>
+    Task<Result<FlowInstancePage>> ListInstancesAsync(FlowState state, FlowInstancePageRequest request, CancellationToken ct);
+
     /// <summary>
-    /// Rebuilds a workflow instance from a snapshot and stores the snapshot state, so that
-    /// later <see cref="SaveInstanceAsync"/> calls validate from it. The restored flow keeps
-    /// the snapshot id and context, and starts at the snapshot's current node.
-    /// Fails when the snapshot state is <c>Completed</c> or <c>Failed</c>, when the snapshot
-    /// has no current node, or when that node is not in the definition version it refers to.
+    /// Stores the flow and moves its stored state to <paramref name="state"/> in one write. The instance must
+    /// be the one last returned by the vault, because the write succeeds only when the stored revision equals
+    /// <see cref="FlowInstance.Revision"/>. The transition from the stored state is validated by the state
+    /// machine; saving the stored state again stores the flow and succeeds. Fails, with an event
+    /// <c>FlowInstanceSaveFailedEvent</c>, when the instance is not stored, is purged, is stale (a
+    /// <see cref="FlowInstanceConflictException"/>), when the transition is not allowed, when a <c>Running</c>
+    /// or <c>Paused</c> flow has no current node, or when the write fails. Nothing is written on a failure.
+    /// </summary>
+    /// <remarks>
+    /// Breaking change in Server 1.0.0. Migration: pass the instance returned by the last create, get,
+    /// restore or save, and keep the instance that this call returns.
+    /// </remarks>
+    /// <param name="instance">The flow and the revision it was read at.</param>
+    /// <param name="state">The state to store.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The same flow with the new revision, or a failure.</returns>
+    Task<Result<FlowInstance>> SaveInstanceAsync(FlowInstance instance, FlowState state, CancellationToken ct);
+
+    /// <summary>
+    /// Rebuilds a workflow instance from a snapshot and stores it, so that later
+    /// <see cref="SaveInstanceAsync"/> calls validate from the snapshot state. The restored flow keeps
+    /// the snapshot id and context, and starts at the snapshot's current node. The snapshot is encrypted as
+    /// given. Fails when the snapshot state is <c>Completed</c> or <c>Failed</c>, when the snapshot
+    /// has no current node, when that node is not in the definition version it refers to, or with a
+    /// <see cref="FlowInstanceConflictException"/> when the id is already stored, purged or not.
     /// </summary>
     /// <param name="snapshot">Snapshot to restore.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The restored flow, or a failure.</returns>
-    Task<Result<IFlow>> RestoreInstanceAsync(FlowSnapshot snapshot, CancellationToken ct);
+    /// <returns>The restored flow at revision 1, or a failure.</returns>
+    Task<Result<FlowInstance>> RestoreInstanceAsync(FlowSnapshot snapshot, CancellationToken ct);
+
+    /// <summary>
+    /// Removes the stored snapshot of a <c>Completed</c> or <c>Failed</c> instance. Its summary and its
+    /// transitions stay as the record of how it ended. Fails, and changes nothing, for any other state, and
+    /// with a <see cref="FlowSnapshotException"/> when the stored snapshot cannot be decrypted or does not
+    /// match its record. Purging an instance that is already purged succeeds and changes nothing. A purge
+    /// fails with a <see cref="FlowInstanceConflictException"/> when a save wins the race. It sends no event.
+    /// </summary>
+    /// <param name="id">Identifier of the instance.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A success, or a failure.</returns>
+    Task<Result> PurgeInstanceAsync(Guid id, CancellationToken ct);
 }

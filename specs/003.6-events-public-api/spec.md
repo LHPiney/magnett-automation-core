@@ -46,6 +46,8 @@ version are not decided (see parent 003, gap 11, decision D-1).
       needs?
 - [ ] OQ-011: Which Core classes change, and which of those changes need a
       `RELEASE-NOTES.MD` entry?
+- [ ] Purge event: 003.3 purges finished instances without an event. Decide the
+      purge event (constitution section 4).
 
 - [ ] Packaging: `src/Magnett.Automation.Server/Magnett.Automation.Server.csproj`
       references `..\..\RELEASE-NOTES.md`, but the file is `RELEASE-NOTES.MD`. Packing

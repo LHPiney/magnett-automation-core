@@ -39,8 +39,11 @@ instance (see parent 003, gap 5).
 - Transitions to the same state.
 
 ## Open questions
-- [ ] OQ-005: Does the Server need a history, or only the events on `IEventBus`?
-- [ ] If yes: append-only table of transitions, or a snapshot per transition?
+- [x] OQ-005: Answered at storage level by 003.3 DEC-12: the repository stores
+      append-only transitions, written atomically with each record. 003.5 keeps
+      the read model and the vault API.
+- [x] Append-only table of transitions, or a snapshot per transition? Append-only
+      transitions (003.3 DEC-12); purge keeps them (003.3 FR-014).
 
 ## Exceptions to the constitution
 - None

@@ -8,6 +8,7 @@ using Magnett.Automation.Core.Events;
 using Magnett.Automation.Server;
 using Magnett.Automation.Server.Builders;
 using Magnett.Automation.Server.Snapshots;
+using Magnett.Automation.Server.UnitTest.Fakes;
 using Moq;
 using Xunit;
 
@@ -33,6 +34,28 @@ public class FlowSnapshotBuilderTest
             currentNode,
             "order-approval",
             3);
+    }
+
+    [Fact]
+    public void Build_WhenTimeProviderGiven_UsesItForGeneratedAt()
+    {
+        // Arrange
+        var now = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
+
+        // Act
+        var result = FlowSnapshotBuilder.Build(
+            Guid.Parse("2f6c0000-0000-0000-0000-000000000001"),
+            NewContext(),
+            FlowState.Running,
+            null,
+            "order-approval",
+            3,
+            new FixedTimeProvider(now));
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        var snapshot = Assert.IsType<FlowSnapshot>(result.Value);
+        Assert.Equal(now.UtcDateTime, snapshot.GeneratedAt);
     }
 
     [Fact]
