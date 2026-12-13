@@ -116,4 +116,38 @@ public class FlowSnapshotRestorerTest
         Assert.Equal(original.CreatedAt, restored.Value.CreatedAt);
         Assert.Equal("Ana", restored.Value.Value(ContextField<string>.WithName("buyer")));
     }
+
+    public static IEnumerable<object[]> BrokenParentReferences()
+    {
+        var contextType = SnapshotType.Context();
+        var stringType = SnapshotType.ForValue(typeof(string));
+        var createdAt = new DateTime(2026, 11, 28, 9, 55, 0, DateTimeKind.Utc);
+
+        // parentId points past the end of the node list.
+        yield return new object[] { new List<SnapshotNode> { new(5, "buyer", stringType, null, null, null, "Ana") } };
+        // parentId points to a field, not to a subcontext.
+        yield return new object[] { new List<SnapshotNode>
+        {
+            new(null, "order", stringType, null, null, null, "A-1"),
+            new(1, "buyer", stringType, null, null, null, "Ana"),
+        } };
+        // Two subcontexts point to each other, so neither is reachable from the root.
+        yield return new object[] { new List<SnapshotNode>
+        {
+            new(2, "first", contextType, null, Guid.NewGuid(), createdAt, null),
+            new(1, "second", contextType, null, Guid.NewGuid(), createdAt, null),
+        } };
+    }
+
+    [Theory]
+    [MemberData(nameof(BrokenParentReferences))]
+    public void Restore_WhenParentReferenceIsBroken_ReturnsFlowSnapshotExceptionFailure(List<SnapshotNode> nodes)
+    {
+        // Act
+        var result = new FlowSnapshotRestorer().Restore(Snapshot(nodes));
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.IsType<FlowSnapshotException>(result.Exception);
+    }
 }

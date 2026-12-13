@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Server.Snapshots;
 using Magnett.Automation.Server.Snapshots.Implementations;
@@ -445,5 +446,25 @@ public class JsonFlowSnapshotFormatTest
         Assert.Equal(12.5m, snapshot.Nodes[1].Value);
         Assert.Equal("Ana", snapshot.Nodes[2].Value);
         Assert.Equal("Main 1", Assert.IsType<Address>(snapshot.Nodes[3].Value).Street);
+    }
+
+    [Fact]
+    public void Read_WhenNodeIdIsNotItsPosition_ReturnsFlowSnapshotExceptionFailure()
+    {
+        // Arrange: in v1 a node id is its position in the file, so parentId references stay valid.
+        var format = JsonFlowSnapshotFormat.Create();
+        var written = format.Write(CreateSnapshot(Field("buyer", StringType, "Ana"), Field("seller", StringType, "Bea")));
+        var document = JsonNode.Parse(written.Value!.Span)!;
+        var nodes = document["nodes"]!.AsArray();
+        var first = nodes[0]!;
+        nodes.RemoveAt(0);
+        nodes.Add(first);
+
+        // Act
+        var result = format.Read(Encoding.UTF8.GetBytes(document.ToJsonString()));
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.IsType<FlowSnapshotException>(result.Exception);
     }
 }

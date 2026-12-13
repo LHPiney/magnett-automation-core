@@ -19,7 +19,11 @@ public sealed class FlowSnapshotRestorer
     /// Restores the context tree of a snapshot.
     /// </summary>
     /// <param name="snapshot">Snapshot to restore.</param>
-    /// <returns>The restored context, or a failure carrying a <see cref="FlowSnapshotException"/>.</returns>
+    /// <returns>
+    /// The restored context, or a failure carrying a <see cref="FlowSnapshotException"/>. It fails when a
+    /// <see cref="SnapshotNode.ParentId"/> does not refer to a subcontext node or when a node is not
+    /// reachable from the root context, so no field is dropped or attached to the wrong context.
+    /// </returns>
     public Result<Context> Restore(FlowSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -30,6 +34,7 @@ public sealed class FlowSnapshotRestorer
             for (var index = 0; index < snapshot.Nodes.Count; index++)
             {
                 var node = snapshot.Nodes[index];
+                EnsureParentIsSubcontext(snapshot.Nodes, node);
                 if (!childrenByParent.TryGetValue(node.ParentId ?? RootParent, out var children))
                 {
                     children = new List<(SnapshotNode, int)>();
@@ -39,7 +44,13 @@ public sealed class FlowSnapshotRestorer
                 children.Add((node, index + 1));
             }
 
-            var fields = BuildFields(childrenByParent, null);
+            var restoredNodes = 0;
+            var fields = BuildFields(childrenByParent, null, ref restoredNodes);
+            if (restoredNodes != snapshot.Nodes.Count)
+            {
+                throw new FlowSnapshotException("Some nodes are not reachable from the root context.");
+            }
+
             return Result<Context>.Success(Context.Restore(snapshot.ContextId, snapshot.ContextCreatedAt, fields));
         }
         catch (FlowSnapshotException exception)
@@ -50,7 +61,8 @@ public sealed class FlowSnapshotRestorer
 
     private static List<ContextFieldView> BuildFields(
         Dictionary<int, List<(SnapshotNode Node, int Id)>> childrenByParent,
-        int? parentId)
+        int? parentId,
+        ref int restoredNodes)
     {
         var fields = new List<ContextFieldView>();
         if (!childrenByParent.TryGetValue(parentId ?? RootParent, out var children))
@@ -60,6 +72,7 @@ public sealed class FlowSnapshotRestorer
 
         foreach (var (node, id) in children)
         {
+            restoredNodes++;
             if (node.Type.Kind == "context")
             {
                 if (node.ContextId is not { } contextId || node.CreatedAt is not { } createdAt)
@@ -67,7 +80,7 @@ public sealed class FlowSnapshotRestorer
                     throw new FlowSnapshotException($"The subcontext '{node.Name}' has no id or creation time.");
                 }
 
-                var nested = new ContextView(contextId, createdAt, BuildFields(childrenByParent, id));
+                var nested = new ContextView(contextId, createdAt, BuildFields(childrenByParent, id, ref restoredNodes));
                 fields.Add(new ContextFieldView(node.Name, typeof(Context), nested));
                 continue;
             }
@@ -76,6 +89,19 @@ public sealed class FlowSnapshotRestorer
         }
 
         return fields;
+    }
+
+    private static void EnsureParentIsSubcontext(IReadOnlyList<SnapshotNode> nodes, SnapshotNode node)
+    {
+        if (node.ParentId is not { } parentId)
+        {
+            return;
+        }
+
+        if (parentId < 1 || parentId > nodes.Count || nodes[parentId - 1].Type.Kind != "context")
+        {
+            throw new FlowSnapshotException($"The field '{node.Name}' refers to parent {parentId}, which is not a subcontext.");
+        }
     }
 
     private static Type ResolveType(SnapshotNode node)

@@ -117,6 +117,15 @@ public sealed class JsonFlowSnapshotFormat : IFlowSnapshotFormat
             var nodes = new List<SnapshotNode>();
             foreach (var element in root.GetProperty("nodes").EnumerateArray())
             {
+                // parentId refers to a position, so a node whose id is not its position would
+                // attach its children to the wrong context.
+                var position = nodes.Count + 1;
+                var id = element.GetProperty("id").GetInt32();
+                if (id != position)
+                {
+                    return Failure($"The node at position {position} has id {id}. A node id must be its position.");
+                }
+
                 var type = types[element.GetProperty("typeId").GetInt32()];
                 var valueType = element.TryGetProperty("valueTypeId", out var valueTypeId) && valueTypeId.ValueKind != JsonValueKind.Null
                     ? types[valueTypeId.GetInt32()]
