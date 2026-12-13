@@ -98,6 +98,21 @@ at a time.
 - D-7: Instance state transitions use Core's state machine (003.2).
 - D-8: Every new public type and member has an XML doc comment. CS1591 is a
   warning, and the backlog is a separate spec.
+- D-9: A sub-flow is part of its parent's instance, not an independent instance.
+  Decided by the maintainer on 2026-12-13, so that the persistence children do
+  not change when sub-flows are added (their spec comes later, after 003).
+  - In v1 a sub-flow runs atomically with respect to pause. A snapshot is taken
+    only between nodes of the root flow, so it never holds a sub-flow in
+    progress. The 003.1 format needs no change.
+  - The isolated context of a sub-flow can be kept as a subcontext of its
+    parent's context, which the 003.1 format already stores.
+  - A sub-flow's definition is part of its parent definition's version. Only
+    root definitions are versioned (003.4).
+  - Consequences: 003.3 stores one snapshot per root instance, with no
+    parent-child relation. 003.5 keeps history per root instance.
+  - Pausing inside a sub-flow is deferred. It would need a new snapshot
+    `formatVersion` with one frame per nesting level (definition, current
+    node and context).
 
 ## Requirements (parent level)
 - FR-001: A flow instance can be stored as data and restored later with the same
