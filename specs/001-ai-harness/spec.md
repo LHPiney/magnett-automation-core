@@ -1,6 +1,6 @@
 ---
 id: 001-ai-harness
-status: approved
+status: implemented
 size: standard
 ---
 
@@ -75,6 +75,7 @@ and features start without an agreed specification.
 - None
 
 ## Changelog
+- 2026-12-13, implemented: merged into `develop` in #45. T-009 is superseded: the workflow has been used for real on 002, 003.1 and 003.2 instead of a throwaway idea. T-010 is verified: `verify` passes on net10.0 and net11.0. AC-009 fix: the pull request template moved from `.github/pull_request_template/pull_request_template.md` to `.github/pull_request_template.md`, because GitHub fills in a template automatically only from that path. `CONTRIBUTING.md` links to the new path.
 - 2026-11-28, approved: plan approved during planning; scope and decisions as recorded in the approved plan.
 - 2026-11-28, process change: `plan.md` and `tasks.md` moved out of the repository to the local, git-ignored `.specs-work/001-ai-harness/`. Only `spec.md` is committed from now on. The SDD rules, `specs/README.md` and the `spec-plan` and `spec-tasks` skills were updated to match.
 - Open verifications: T-009 (dry run of the workflow on a throwaway idea) and T-010 (net10.0 tests, which need the .NET 10 runtime).

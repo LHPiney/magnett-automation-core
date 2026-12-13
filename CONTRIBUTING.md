@@ -30,7 +30,7 @@ We have structured issue templates to help you provide the right information:
 - Make your changes
 - Add tests for new functionality
 - Ensure all tests pass
-- Use the [Pull Request template](.github/pull_request_template/pull_request_template.md)
+- Use the [Pull Request template](.github/pull_request_template.md)
 - Submit a pull request to `develop`
 
 ### Spec-Driven Development
