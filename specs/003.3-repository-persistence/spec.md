@@ -13,7 +13,7 @@ size: standard           # small | standard (see specs/README.md)
 two separate dictionaries, and lists every flow in a state with no paging. The
 vault validates a state change and writes it in two calls, so two concurrent
 saves can both pass validation (OQ-017 in 003.2). Nothing is encrypted, and
-nothing can be deleted. A database implementation cannot be added safely with
+nothing can be removed. A database implementation cannot be added safely with
 this contract (parent 003, gaps 1, 4, 7, 9 and 10).
 
 ## Scope
@@ -24,7 +24,8 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
 - State transitions written in the same atomic call as the record, so 003.5
   can build the history on them.
 - Listing by state with cursor paging, returning summaries.
-- Deletion of finished instances.
+- Purge of finished instances: the snapshot is removed, the summary and the
+  transitions stay as the record of how the instance ended.
 - Encryption of every stored snapshot with a key supplied by the host (OQ-005
   of 003.1).
 - `FlowVault` reads and writes instances only through that contract.
@@ -40,7 +41,9 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   transitions and reads them back at repository level.
 - Which events stay in v1, new events, and the release entry (003.6). No event
   is added in 003.3.
-- Automatic retention policies. 003.3 deletes one finished instance on request.
+- Automatic retention policies. 003.3 purges one finished instance on request.
+- Removing the summary and transitions of an instance. They hold no flow data
+  (DEC-2), so they are kept as history.
 - Key rotation tooling. Records carry the id of the key that encrypted them, so
   a rotation can be added later without a format change.
 - Leases or locks between orchestrators. Conflicts are detected (DEC-3), not
@@ -58,9 +61,10 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   instance changed after I loaded it, so that I never overwrite newer data.
 - US-004 (priority: P2): As an operator, I want to list instances in a state
   page by page, so that the list stays fast with many instances.
-- US-005 (priority: P2): As a host operator, I want to delete a finished
-  instance, so that stored data does not grow without limit and personal data
-  can be erased.
+- US-005 (priority: P2): As a host operator, I want to purge the data of a
+  finished instance and still see that it existed and how it ended, so that
+  stored flow data does not grow without limit, personal data can be erased,
+  and I keep a history of finished work.
 
 ## Decisions
 - DEC-1 (OQ-007): 003.3 defines only an instance repository,
@@ -75,7 +79,7 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   design, so they can be queried; only the snapshot is encrypted.
 - DEC-3 (OQ-017 of 003.2, OQ-C): Optimistic concurrency, visible to the
   caller. Every record has a `Revision`. `AddAsync` stores revision 1.
-  `UpdateAsync(record, expectedRevision)` and `DeleteAsync(id,
+  `UpdateAsync(record, expectedRevision)` and `PurgeAsync(id,
   expectedRevision)` succeed only when the stored revision equals
   `expectedRevision`. An update ignores `record.Revision` and stores
   `expectedRevision + 1`. The vault returns each instance as a
@@ -95,7 +99,8 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   change to the clear metadata is detected.
 - DEC-5 (listing): The vault lists summaries, not `IFlow`. A summary has the
   instance id, state, definition key and version, revision, creation and update
-  times. To work with an instance, the caller asks for it by id.
+  times, and the purge time (null while the snapshot is stored). To work with
+  an instance, the caller asks for it by id.
 - DEC-6 (paging): Cursor paging ordered by creation time, then by instance id.
   Each repository defines the order of the id and keeps it stable. The cursor
   is an opaque string. Creation time never changes, so a page is stable while
@@ -147,9 +152,10 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
     and send the vault events. Returns the `FlowInstance` at the new revision.
   - Get: `GetAsync`; decrypt and check (DEC-4); for `Running` or `Paused`,
     restore the flow as in 003.2 FR-009; each call returns a new `IFlow`.
-  - Delete: `GetAsync`; a state other than `Completed` or `Failed` → failure,
-    nothing deleted; `DeleteAsync(id, stored.Revision)`, which removes the
-    record and its transitions in one call.
+  - Purge: `GetAsync`; a state other than `Completed` or `Failed` → failure,
+    nothing changed; already purged → success, nothing changed;
+    `PurgeAsync(id, stored.Revision, purgedAt)`, which removes the payload,
+    sets the purge time and stores the next revision in one call.
 - DEC-12 (OQ-B, transitions): `AddAsync` and `UpdateAsync` take the
   transitions to append, and the repository writes them in the same atomic
   call as the record. A transition (`FlowInstanceTransition`) has the instance
@@ -165,11 +171,11 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   transitions in one repository call. A reader sees the record before or after
   that call, never a mix. Records are immutable; `InMemoryFlowRepository`
   copies payload bytes on write and on read.
-- FR-003: an update or a delete with a revision that is not the stored one
+- FR-003: an update or a purge with a revision that is not the stored one
   fails with a `FlowInstanceConflictException` and changes nothing.
 - FR-004: adding an instance whose id is already stored fails with a
   `FlowInstanceConflictException` and changes nothing.
-- FR-005: reading, updating, deleting or getting the snapshot of an id that is
+- FR-005: reading, updating, purging or getting the snapshot of an id that is
   not stored fails with a `FlowInstanceNotFoundException`.
 - FR-006: listing by state returns at most the page size of summaries, ordered
   by creation time then id, and a cursor for the next page, or null on the last
@@ -190,8 +196,12 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   fails, and nothing is written.
 - FR-013: a save made with a `FlowInstance` whose revision is not the stored one
   fails with a `FlowInstanceConflictException`, and nothing is written.
-- FR-014: `DeleteInstanceAsync` deletes a `Completed` or `Failed` instance and
-  its transitions. For any other state it fails and nothing is deleted.
+- FR-014: `PurgeInstanceAsync` removes the stored snapshot of a `Completed` or
+  `Failed` instance and keeps its summary and transitions. A purged instance is
+  still listed by its state, with its purge time. For any other state the purge
+  fails and nothing changes. Purging twice succeeds and changes nothing.
+- FR-016: `GetSnapshotAsync` and `GetInstanceAsync` on a purged instance fail
+  without an exception, with a message that names the purge.
 - FR-015: every write that creates an instance or changes its state appends one
   transition in the same repository call. A failed or conflicting write appends
   none.
@@ -227,7 +237,7 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   called with a snapshot of the same id, then it fails with a
   `FlowInstanceConflictException` and the stored record does not change.
 - AC-005 (FR-005): Given an id that is not stored, when `GetInstanceAsync`,
-  `GetSnapshotAsync`, `SaveInstanceAsync` or `DeleteInstanceAsync` is called,
+  `GetSnapshotAsync`, `SaveInstanceAsync` or `PurgeInstanceAsync` is called,
   then the result is a failure with a `FlowInstanceNotFoundException`.
 - AC-006 (FR-006): Given five `Running` instances and three `Paused` ones,
   created at known times, when `Running` instances are listed with page size
@@ -271,10 +281,14 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
   change.
 - AC-017 (DEC-11): Given a save that the state machine rejects, or that fails
   in the repository, then no vault event and no state machine event is sent.
-- AC-018 (FR-014): Given a `Completed` instance, when it is deleted, then
-  `GetSnapshotAsync` and `GetTransitionsAsync` find nothing. Given a `Running`
-  or `Paused` instance, when its deletion is requested, then it fails and the
-  instance is unchanged.
+- AC-018 (FR-014, FR-016): Given a `Completed` instance, when it is purged,
+  then listing `Completed` instances still returns its summary with the purge
+  time, its transitions are unchanged, and `GetSnapshotAsync` fails with a
+  message that names the purge. Given a `Running` or `Paused` instance, when
+  its purge is requested, then it fails and the instance is unchanged.
+- AC-021 (FR-014): Given a purged instance, when the repository record is
+  read, then it has no payload; when it is purged again, then the result is a
+  success and the revision does not change.
 - AC-019 (FR-015, DEC-12): Given an instance created, saved as `Paused`, saved
   again as `Paused` and saved as `Running`, when its transitions are read from
   the repository, then they are none → `Running` (revision 1), `Running` →
@@ -293,7 +307,8 @@ entry is written in 003.6, as the parent decided. Core does not change.
     CancellationToken)`, `GetAsync(Guid, CancellationToken)`,
     `UpdateAsync(FlowInstanceRecord, long expectedRevision,
     IReadOnlyList<FlowInstanceTransition>, CancellationToken)`,
-    `DeleteAsync(Guid, long expectedRevision, CancellationToken)`,
+    `PurgeAsync(Guid, long expectedRevision, DateTime purgedAt,
+    CancellationToken)`,
     `ListByStateAsync(FlowState, FlowInstancePageRequest, CancellationToken)`,
     `GetTransitionsAsync(Guid, CancellationToken)`. `GetStateAsync`,
     `UpdateStateAsync` and `ExistsAsync` have no use case and are not kept.
@@ -323,9 +338,11 @@ entry is written in 003.6, as the parent decided. Core does not change.
     new contract.
 - Added:
   - `IFlowVault.GetSnapshotAsync(Guid, CancellationToken)` (FR-010) and
-    `IFlowVault.DeleteInstanceAsync(Guid, CancellationToken)` (FR-014).
+    `IFlowVault.PurgeInstanceAsync(Guid, CancellationToken)` (FR-014).
   - `FlowInstance`, `FlowInstanceRecord`, `FlowInstanceSummary`,
     `FlowInstancePage`, `FlowInstancePageRequest`, `FlowInstanceTransition`.
+    `FlowInstanceRecord` and `FlowInstanceSummary` carry a nullable
+    `PurgedAt`; the record's payload is null once purged.
   - `IKeyProvider` (current key and key by id, both async with a
     `CancellationToken`) and `SnapshotKey`. `SnapshotKey` is a class, not a
     record; it validates a non-empty key id and exactly 32 bytes of key
@@ -349,7 +366,10 @@ entry is written in 003.6, as the parent decided. Core does not change.
   transition, the revision does not change (AC-017).
 - Saving the stored state again: the revision grows, no transition is appended
   (AC-019).
-- Deleting an instance that is not finished: a failure (AC-018).
+- Purging an instance that is not finished: a failure (AC-018).
+- Purging twice: success, no change (AC-021).
+- Saving a purged instance: it is finished, so the state machine rejects any
+  transition (003.2) and nothing is written.
 - The key provider fails or returns no current key: the operation fails and
   nothing is written.
 - An empty page: no summaries and a null cursor.
@@ -371,7 +391,8 @@ entry is written in 003.6, as the parent decided. Core does not change.
       maintainer on 2026-12-13.
 - [x] Listing returns `IFlow` or summaries: summaries (DEC-5). Decided by the
       maintainer on 2026-12-13.
-- [x] OQ-A: Deletion of finished instances is in 003.3 (FR-014); retention
+- [x] OQ-A: Finished instances can be purged in 003.3 (FR-014): the snapshot
+      is removed, the summary and transitions are kept as history. Retention
       policies are out of scope. Decided by the maintainer on 2026-12-13.
 - [x] OQ-B: Transitions are written in the same atomic call as the record
       (DEC-12). Decided by the maintainer on 2026-12-13.
@@ -382,8 +403,9 @@ entry is written in 003.6, as the parent decided. Core does not change.
 - None. The Server release entry is written in 003.6 by parent D-1.
 
 ## Changelog
-- 2026-12-13: maintainer answers. OQ-A: deletion of finished instances added
-  (FR-014, AC-018). OQ-B: transitions written atomically with the record and
+- 2026-12-13: maintainer answers. OQ-A: purge of finished instances added,
+  keeping the summary and transitions as history (FR-014, FR-016, AC-018,
+  AC-021). OQ-B: transitions written atomically with the record and
   read back at repository level (DEC-12, FR-015, AC-019, AC-020). OQ-C: the
   revision is exposed through `FlowInstance` (DEC-3, FR-013, AC-001b). Ready for
   a second review.
