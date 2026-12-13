@@ -32,6 +32,8 @@ public class FlowVault : EventEmitterEntity, IFlowVault
     private const long FirstRevision = 1;
     private const long TicksPerMicrosecond = 10;
 
+    private const string GetInstanceFailedMessage = "Failed to get flow instance";
+
     private readonly IFlowDefinitionRegistry _definitionRegistry;
     private readonly IFlowInstanceRepository _repository;
     private readonly ILogger<FlowVault> _logger;
@@ -213,7 +215,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
         var loaded = await LoadSnapshotAsync(id, ct);
         if (loaded.IsFailure)
         {
-            return Result<FlowInstance>.Failure(loaded.ErrorMessage ?? "Failed to get flow instance", loaded.Exception);
+            return Result<FlowInstance>.Failure(loaded.ErrorMessage ?? GetInstanceFailedMessage, loaded.Exception);
         }
 
         var (record, snapshot) = loaded.Value;
@@ -286,7 +288,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
         var storedResult = await _repository.GetAsync(flow.Id, ct);
         if (storedResult.IsFailure)
         {
-            return await FailSaveAsync(flow.Id, storedResult.ErrorMessage ?? "Failed to get flow instance", storedResult.Exception, ct);
+            return await FailSaveAsync(flow.Id, storedResult.ErrorMessage ?? GetInstanceFailedMessage, storedResult.Exception, ct);
         }
 
         var stored = storedResult.Value;
@@ -457,7 +459,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
         var storedResult = await _repository.GetAsync(id, ct);
         if (storedResult.IsFailure)
         {
-            return Result.Failure(storedResult.ErrorMessage ?? "Failed to get flow instance", storedResult.Exception);
+            return Result.Failure(storedResult.ErrorMessage ?? GetInstanceFailedMessage, storedResult.Exception);
         }
 
         var stored = storedResult.Value;
@@ -495,7 +497,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
         if (storedResult.IsFailure)
         {
             return Result<(FlowInstanceRecord, FlowSnapshot)>.Failure(
-                storedResult.ErrorMessage ?? "Failed to get flow instance", storedResult.Exception);
+                storedResult.ErrorMessage ?? GetInstanceFailedMessage, storedResult.Exception);
         }
 
         var stored = storedResult.Value;

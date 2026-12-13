@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,7 +16,11 @@ namespace Magnett.Automation.Server.Repositories.Implementations;
 /// </summary>
 public class InMemoryFlowRepository : IFlowInstanceRepository
 {
+    private const int CursorKeySize = 32;
+
     private readonly object _sync = new();
+    // Signs the cursors this repository issues, so a cursor from elsewhere is rejected.
+    private readonly byte[] _cursorKey = RandomNumberGenerator.GetBytes(CursorKeySize);
     private readonly Dictionary<Guid, FlowInstanceRecord> _records = new();
     private readonly Dictionary<Guid, List<FlowInstanceTransition>> _transitions = new();
 
@@ -264,21 +269,26 @@ public class InMemoryFlowRepository : IFlowInstanceRepository
                || (record.CreatedAt == position.CreatedAt && record.InstanceId.CompareTo(position.Id) > 0);
     }
 
-    private static string WriteCursor(FlowInstanceRecord last)
+    private string WriteCursor(FlowInstanceRecord last)
     {
-        var text = $"{last.CreatedAt.Ticks}|{last.InstanceId:N}";
-        return Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
+        var position = $"{last.CreatedAt.Ticks}|{last.InstanceId:N}";
+        var signature = Convert.ToHexString(SignCursor(position));
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes($"{position}|{signature}"));
     }
 
-    private static bool TryReadCursor(string cursor, out (DateTime CreatedAt, Guid Id) position)
+    private bool TryReadCursor(string cursor, out (DateTime CreatedAt, Guid Id) position)
     {
         position = default;
 
         try
         {
             var parts = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split('|');
-            if (parts.Length != 2
-                || !long.TryParse(parts[0], out var ticks)
+            if (parts.Length != 3 || !HasValidSignature($"{parts[0]}|{parts[1]}", parts[2]))
+            {
+                return false;
+            }
+
+            if (!long.TryParse(parts[0], out var ticks)
                 || ticks < 0
                 || ticks > DateTime.MaxValue.Ticks
                 || !Guid.TryParseExact(parts[1], "N", out var id))
@@ -293,6 +303,17 @@ public class InMemoryFlowRepository : IFlowInstanceRepository
         {
             return false;
         }
+    }
+
+    private byte[] SignCursor(string position)
+    {
+        return HMACSHA256.HashData(_cursorKey, Encoding.UTF8.GetBytes(position));
+    }
+
+    private bool HasValidSignature(string position, string signatureHex)
+    {
+        var signature = Convert.FromHexString(signatureHex);
+        return CryptographicOperations.FixedTimeEquals(signature, SignCursor(position));
     }
 
     private static Result Conflict(Guid id, string message)

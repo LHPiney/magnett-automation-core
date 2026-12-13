@@ -14,7 +14,7 @@ namespace Magnett.Automation.Server.UnitTest.Fakes;
 /// <summary>
 /// A second repository for the contract suite. Like a database, it keeps every record and transition
 /// as a JSON string, so nothing is shared with the caller, and it has its own id order (the
-/// "N" text of the id, ordinal) and its own cursor format.
+/// "N" text of the id, ordinal), its own cursor format, and it accepts only the cursors it issued.
 /// </summary>
 public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
 {
@@ -23,6 +23,8 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
     private readonly object _sync = new();
     private readonly Dictionary<string, string> _records = new();
     private readonly Dictionary<string, List<string>> _transitions = new();
+    // Like a database that stores its paging tokens: only cursors issued here are accepted.
+    private readonly HashSet<string> _issuedCursors = new(StringComparer.Ordinal);
 
     private sealed record RecordRow(
         string Id, string State, string DefinitionKey, int DefinitionVersion, long Revision,
@@ -121,7 +123,7 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
         (long Ticks, string Key)? after = null;
         if (request.Cursor is not null)
         {
-            if (!TryParseCursor(request.Cursor, out var position))
+            if (!WasIssued(request.Cursor) || !TryParseCursor(request.Cursor, out var position))
             {
                 var exception = new ArgumentException("Unknown cursor.");
                 return Task.FromResult(Result<FlowInstancePage>.Failure(exception.Message, exception));
@@ -147,6 +149,14 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
         var next = window.Count > request.PageSize
             ? $"{CursorPrefix}{page[^1].CreatedAt.Ticks.ToString(CultureInfo.InvariantCulture)}/{KeyOf(page[^1].InstanceId)}"
             : null;
+        if (next is not null)
+        {
+            lock (_sync)
+            {
+                _issuedCursors.Add(next);
+            }
+        }
+
         var summaries = page.Select(record => new FlowInstanceSummary(
             record.InstanceId, record.State, record.DefinitionKey, record.DefinitionVersion,
             record.Revision, record.CreatedAt, record.UpdatedAt, record.PurgedAt)).ToList();
@@ -206,6 +216,14 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
         var ticks = record.CreatedAt.Ticks;
         return ticks > position.Ticks
                || (ticks == position.Ticks && string.CompareOrdinal(KeyOf(record.InstanceId), position.Key) > 0);
+    }
+
+    private bool WasIssued(string cursor)
+    {
+        lock (_sync)
+        {
+            return _issuedCursors.Contains(cursor);
+        }
     }
 
     private static bool TryParseCursor(string cursor, out (long Ticks, string Key) position)

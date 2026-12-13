@@ -552,6 +552,37 @@ public abstract class FlowInstanceRepositoryContractTest
     }
 
     [Fact]
+    public async Task ListByStateAsync_WhenCursorIsWellFormedButFabricated_FailsWithArgumentException()
+    {
+        // AC-008: a cursor that has the shape of a real one but was not issued by this repository.
+        await AddManyAsync(running: 3, paused: 0);
+        var fabricated = Convert.ToBase64String(
+            System.Text.Encoding.UTF8.GetBytes($"{DateTime.UnixEpoch.Ticks}|{Guid.Empty:N}"));
+
+        var result = await _repository.ListByStateAsync(FlowState.Running, new FlowInstancePageRequest(2, fabricated), CancellationToken.None);
+
+        AssertFailure<ArgumentException, FlowInstancePage>(result);
+    }
+
+    [Fact]
+    public async Task ListByStateAsync_WhenCursorComesFromAnotherRepository_FailsWithArgumentException()
+    {
+        // AC-008
+        await AddManyAsync(running: 3, paused: 0);
+        var other = CreateRepository();
+        foreach (var record in new[] { NewRecord(IdOf(1), FlowState.Running, createdMinutes: 1), NewRecord(IdOf(2), FlowState.Running, createdMinutes: 2) })
+        {
+            await other.AddAsync(record, CreationOf(record), CancellationToken.None);
+        }
+
+        var foreignCursor = (await other.ListByStateAsync(FlowState.Running, new FlowInstancePageRequest(1), CancellationToken.None)).Value!.NextCursor;
+
+        var result = await _repository.ListByStateAsync(FlowState.Running, new FlowInstancePageRequest(2, foreignCursor), CancellationToken.None);
+
+        AssertFailure<ArgumentException, FlowInstancePage>(result);
+    }
+
+    [Fact]
     public async Task ListByStateAsync_WhenNoInstancesInState_ReturnsEmptyPageWithNullCursor()
     {
         await AddManyAsync(running: 2, paused: 0);
