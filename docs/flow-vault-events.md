@@ -40,7 +40,7 @@ public record FlowDefinitionPublishFailedEvent(
 ## Eventos de Instancias (Flow Instances)
 
 ### 3. FlowInstanceCreatedEvent
-**Cuándo se emite:** Cuando una instancia de flujo es creada exitosamente (`CreateInstanceAsync`).
+**When it is emitted:** When `CreateInstanceAsync` creates an instance successfully, after the write succeeds.
 
 **Datos:**
 ```csharp
@@ -52,16 +52,16 @@ public record FlowInstanceCreatedEvent(
 ) : Event("FlowInstanceCreated", "FlowVault");
 ```
 
-**Uso:** 
-- Notificar inicio de ejecuciones
-- Inicializar monitoreo
-- Actualizar dashboards
-- Integraciones con sistemas externos
+**Uso:**
+- Notify the start of executions
+- Start monitoring
+- Update dashboards
+- Integrations with external systems
 
 ---
 
 ### 4. FlowInstanceCreationFailedEvent
-**Cuándo se emite:** Cuando falla la creación de una instancia.
+**When it is emitted:** When `CreateInstanceAsync` fails after its argument checks: the definition cannot be read, the snapshot cannot be built or encrypted, or the write fails. It is not sent for a null or empty key or a null context.
 
 **Datos:**
 ```csharp
@@ -72,12 +72,12 @@ public record FlowInstanceCreationFailedEvent(
 ) : Event("FlowInstanceCreationFailed", "FlowVault");
 ```
 
-**Uso:** Alertas, análisis de errores.
+**Uso:** Alerts, error analysis.
 
 ---
 
 ### 5. FlowInstanceStateChangedEvent
-**When it is emitted:** When the state of an instance changes through `SaveInstanceAsync` (the orchestrator pauses or resumes the `IFlow`, then saves the state).
+**When it is emitted:** When `SaveInstanceAsync` successfully stores a state change, after the write succeeds and after the state machine is dispatched (the orchestrator pauses or resumes the `IFlow`, then saves the state). It is not sent when the state is unchanged.
 
 **Datos:**
 ```csharp
@@ -91,15 +91,15 @@ public record FlowInstanceStateChangedEvent(
 ```
 
 **Uso:**
-- Tracking de estados
-- Auditoría
-- Dashboards en tiempo real
-- Notificaciones a usuarios
+- State tracking
+- Auditing
+- Real-time dashboards
+- Notifications to users
 
 ---
 
 ### 6. FlowInstancePausedEvent
-**When it is emitted:** When an instance is saved as `Paused` successfully (`SaveInstanceAsync` with `FlowState.Paused`).
+**When it is emitted:** When `SaveInstanceAsync` successfully stores a state change to `Paused`, after the write succeeds.
 
 **Datos:**
 ```csharp
@@ -110,15 +110,15 @@ public record FlowInstancePausedEvent(
 ) : Event("FlowInstancePaused", "FlowVault");
 ```
 
-**Uso:** 
-- Notificar pausas manuales/automáticas
-- Sistema de alertas
-- Análisis de rendimiento
+**Uso:**
+- Notify manual or automatic pauses
+- Alerting system
+- Performance analysis
 
 ---
 
 ### 7. FlowInstanceResumedEvent
-**When it is emitted:** When an instance is saved as `Running` after a resume, successfully (`SaveInstanceAsync` with `FlowState.Running`).
+**When it is emitted:** When `SaveInstanceAsync` successfully stores a state change to `Running` (a resume), after the write succeeds.
 
 **Datos:**
 ```csharp
@@ -128,12 +128,12 @@ public record FlowInstanceResumedEvent(
 ) : Event("FlowInstanceResumed", "FlowVault");
 ```
 
-**Uso:** Monitoreo, métricas de tiempo de pausa.
+**Uso:** Monitoring, pause-time metrics.
 
 ---
 
 ### 8. FlowInstanceSavedEvent
-**When it is emitted:** When an instance is saved successfully (`SaveInstanceAsync`).
+**When it is emitted:** After every successful `SaveInstanceAsync`, including saves that do not change the state. It is sent after the state change events.
 
 **Datos:**
 ```csharp
@@ -145,14 +145,22 @@ public record FlowInstanceSavedEvent(
 ```
 
 **Uso:**
-- Confirmar persistencia
-- Sincronización entre sistemas
-- Backup/Replicación
+- Confirm persistence
+- Synchronization between systems
+- Backup/Replication
 
 ---
 
 ### 9. FlowInstanceSaveFailedEvent
-**Cuándo se emite:** Cuando falla el guardado de una instancia.
+**When it is emitted:** When a save fails. Every failure of `SaveInstanceAsync` sends it, and so does a `RestoreInstanceAsync` that fails to encrypt or store the restored flow. Causes:
+- The instance is not stored, or is purged.
+- The revision is stale (`FlowInstanceConflictException`).
+- The transition is not allowed. **New:** before this change, a rejected transition sent no event; it now sends this event.
+- A `Running` or `Paused` flow has no current node.
+- The key or the encryption fails.
+- The repository fails (read or write).
+
+Nothing is written when a save fails.
 
 **Datos:**
 ```csharp
@@ -163,14 +171,14 @@ public record FlowInstanceSaveFailedEvent(
 ) : Event("FlowInstanceSaveFailed", "FlowVault");
 ```
 
-**Uso:** Alertas críticas, logging de errores.
+**Uso:** Critical alerts, error logging.
 
 ---
 
 ## Eventos Adicionales (Opcionales)
 
 ### 10. FlowInstanceCompletedEvent
-**Cuándo se emite:** Cuando una instancia completa su ejecución (si se implementa detección automática).
+**When it is emitted:** When `SaveInstanceAsync` successfully stores a state change to `Completed`. It is always sent with `Success = true`.
 
 **Datos:**
 ```csharp
@@ -182,15 +190,15 @@ public record FlowInstanceCompletedEvent(
 ) : Event("FlowInstanceCompleted", "FlowVault");
 ```
 
-**Uso:** 
-- Notificar finalización
-- Limpieza de recursos
-- Reportes de ejecución
+**Uso:**
+- Notify completion
+- Resource cleanup
+- Execution reports
 
 ---
 
 ### 11. FlowInstanceFailedEvent
-**Cuándo se emite:** Cuando una instancia falla durante la ejecución.
+**When it is emitted:** When `SaveInstanceAsync` successfully stores a state change to `Failed`. The message is always `Flow instance reported as failed by the orchestrator`.
 
 **Datos:**
 ```csharp
@@ -202,7 +210,7 @@ public record FlowInstanceFailedEvent(
 ) : Event("FlowInstanceFailed", "FlowVault");
 ```
 
-**Uso:** Alertas, análisis de errores, notificaciones.
+**Uso:** Alerts, error analysis, notifications.
 
 ---
 
@@ -223,7 +231,7 @@ public record FlowDefinitionRetrievedEvent(
 ---
 
 ### 13. FlowInstanceRetrievedEvent
-**Cuándo se emite:** Cuando se recupera una instancia (`GetInstanceAsync`) - útil para auditoría.
+**When it is emitted:** When `GetInstanceAsync` succeeds, after the flow is rebuilt. It is not sent when the call fails, including for a `Completed` or `Failed` instance.
 
 **Datos:**
 ```csharp
@@ -233,7 +241,23 @@ public record FlowInstanceRetrievedEvent(
 ) : Event("FlowInstanceRetrieved", "FlowVault");
 ```
 
-**Uso:** Auditoría, métricas de acceso.
+**Uso:** Auditing, access metrics.
+
+---
+
+## Operations and Events
+
+Only the operations listed here send instance events. `GetSnapshotAsync`, `ListInstancesAsync` and `PurgeInstanceAsync` send no event; a purge event is decided in spec 003.6. `GetRunningInstancesAsync` was replaced by `ListInstancesAsync`.
+
+| Operation | Returns | Event on success | Event on failure |
+|-----------|---------|------------------|------------------|
+| `CreateInstanceAsync` | `FlowInstance` (revision 1) | `FlowInstanceCreatedEvent` | `FlowInstanceCreationFailedEvent` (not for invalid arguments) |
+| `GetInstanceAsync` | `FlowInstance` | `FlowInstanceRetrievedEvent` | None |
+| `SaveInstanceAsync` | `FlowInstance` with the new revision | State machine events, then state change events, then `FlowInstanceSavedEvent` | `FlowInstanceSaveFailedEvent` (not for a null instance or state) |
+| `RestoreInstanceAsync` | `FlowInstance` (revision 1) | None | `FlowInstanceSaveFailedEvent` when encryption or storage fails; none for other failures |
+| `GetSnapshotAsync` | `FlowSnapshot` | None | None |
+| `ListInstancesAsync` | `FlowInstancePage` | None | None |
+| `PurgeInstanceAsync` | `Result` | None | None |
 
 ---
 
@@ -262,21 +286,15 @@ public record FlowInstanceRetrievedEvent(
 
 ---
 
-## Ejemplo de Uso
+## Usage Example
 
 ```csharp
-// En FlowVault.CreateInstanceAsync después de guardar exitosamente:
-if (saveResult.IsSuccess)
-{
-    await _eventBus.PublishAsync(new FlowInstanceCreatedEvent(
-        FlowId: flow.Id,
-        DefinitionKey: definitionKey,
-        DefinitionVersion: definition.Version,
-        CreatedAt: DateTime.UtcNow
-    ), ct);
-    
-    _logger.LogInformation("Created workflow instance {FlowId} from definition {DefinitionKey}", flow.Id, definitionKey);
-}
+// In FlowVault.CreateInstanceAsync, after the repository write succeeds:
+await EmitEventAsync(
+    FlowInstanceCreatedEvent.Create(flow.Id, definitionKey, definition.Version),
+    ct);
+
+return Result<FlowInstance>.Success(new FlowInstance(flow, FirstRevision));
 ```
 
 ---
@@ -288,4 +306,3 @@ if (saveResult.IsSuccess)
 3. **Error Handling**: Los eventos de error incluyen `Exception?` opcional para debugging.
 4. **Idempotencia**: Los eventos deben ser idempotentes (poder procesarse múltiples veces sin efectos secundarios).
 5. **Versionado**: Los eventos son records inmutables, facilitando el versionado futuro.
-
