@@ -45,6 +45,10 @@ this contract (parent 003, gaps 1, 4, 7, 9 and 10).
 - Automatic retention policies. 003.3 purges one finished instance on request.
 - Removing the summary and transitions of an instance. They hold no flow data
   (DEC-2), so they are kept as history.
+- A flow output: context fields that the definition declares as the result of
+  the flow (for example `field1` and `subcontext1.field2`), kept with the
+  summary after a purge. It is a definition concept, related to the output
+  mappings between contexts. Deferred to its own spec; see the open questions.
 - Key rotation tooling. Records carry the id of the key that encrypted them, so
   a rotation can be added later without a format change.
 - Leases or locks between orchestrators. Conflicts are detected (DEC-3), not
@@ -458,12 +462,19 @@ entry is written in 003.6, as the parent decided. Core does not change.
       (DEC-12). Decided by the maintainer on 2026-12-13.
 - [x] OQ-C: The revision is exposed through `FlowInstance`, so a stale save is a
       conflict (DEC-3). Decided by the maintainer on 2026-12-13.
+- [x] OQ-D (deferred): Should a finished flow keep a declared output besides its
+      state, so that a purge keeps more than the summary? Deferred by the
+      maintainer on 2026-12-13 to a later spec, together with the output
+      mappings between contexts. The purge in 003.3 may be revisited then; the
+      summary and transitions it keeps do not block an output field.
 
 ## Exceptions to the constitution
 - None. The Server release entry is written in 003.6 by parent D-1. The purge
   event is deferred to 003.6 (Out of scope).
 
 ## Changelog
+- 2026-12-13: flow output after purge recorded as out of scope and deferred
+  (OQ-D), at the maintainer's request.
 - 2026-12-13: second architect review applied. Failed writes keep sending the
   existing failure events (003.2 AC-013); same-state saves need no transition
   check; saving, reading or updating a purged record fails; repository purge
