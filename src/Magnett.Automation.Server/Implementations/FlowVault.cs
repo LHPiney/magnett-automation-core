@@ -1,19 +1,18 @@
 using System;
-using System.Collections.Generic;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
-using Magnett.Automation.Core.StateMachines.Exceptions;
 using Magnett.Automation.Core.StateMachines.Implementations;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
+using Magnett.Automation.Server.Builders;
 using Magnett.Automation.Server.Events;
 using Magnett.Automation.Server.Repositories;
-using Magnett.Automation.Server.Repositories.Implementations;
 using Magnett.Automation.Server.Snapshots;
 using Magnett.Automation.Server.Snapshots.Implementations;
 using Microsoft.Extensions.Logging;
@@ -26,17 +25,53 @@ namespace Magnett.Automation.Server.Implementations;
 /// Inherits from EventEmitterEntity to provide event emission capabilities.
 /// Use EmitEventAsync&lt;TEvent&gt; to emit events for state changes and operations.
 /// The vault keeps no state machine in memory: each state change builds a transient machine.
+/// Instances are stored only through <see cref="IFlowInstanceRepository"/>, as encrypted snapshots.
 /// </summary>
-public class FlowVault(
-    IFlowDefinitionRegistry definitionRegistry,
-    IFlowRepository repository,
-    IEventBus eventBus,
-    ILogger<FlowVault> logger) : EventEmitterEntity(eventBus), IFlowVault
+public class FlowVault : EventEmitterEntity, IFlowVault
 {
-    private readonly IFlowDefinitionRegistry _definitionRegistry = definitionRegistry ?? throw new ArgumentNullException(nameof(definitionRegistry));
-    private readonly IFlowRepository _repository = repository ?? throw new ArgumentNullException(nameof(repository));
-    private readonly ILogger<FlowVault> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private const long FirstRevision = 1;
+    private const long TicksPerMicrosecond = 10;
 
+    private readonly IFlowDefinitionRegistry _definitionRegistry;
+    private readonly IFlowInstanceRepository _repository;
+    private readonly ILogger<FlowVault> _logger;
+    private readonly TimeProvider _timeProvider;
+    private readonly SnapshotProtector _protector;
+
+    /// <summary>
+    /// Creates a vault.
+    /// </summary>
+    /// <param name="definitionRegistry">Where definitions are published and read.</param>
+    /// <param name="repository">Where instance records are stored.</param>
+    /// <param name="keyProvider">Supplies the keys that encrypt the stored snapshots.</param>
+    /// <param name="eventBus">Event bus for the vault events.</param>
+    /// <param name="logger">Logger of the vault and of the flows it creates.</param>
+    /// <param name="timeProvider">Clock for creation, update, transition and purge times, or null to use <see cref="TimeProvider.System"/>.</param>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <exception cref="PlatformNotSupportedException">The platform does not support AES-GCM.</exception>
+    public FlowVault(
+        IFlowDefinitionRegistry definitionRegistry,
+        IFlowInstanceRepository repository,
+        IKeyProvider keyProvider,
+        IEventBus eventBus,
+        ILogger<FlowVault> logger,
+        TimeProvider? timeProvider = null) : base(eventBus)
+    {
+        _definitionRegistry = definitionRegistry ?? throw new ArgumentNullException(nameof(definitionRegistry));
+        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+        ArgumentNullException.ThrowIfNull(keyProvider);
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _timeProvider = timeProvider ?? TimeProvider.System;
+
+        if (!AesGcm.IsSupported)
+        {
+            throw new PlatformNotSupportedException("The flow vault needs AES-GCM, which this platform does not support.");
+        }
+
+        _protector = new SnapshotProtector(keyProvider, JsonFlowSnapshotFormat.Create());
+    }
+
+    /// <inheritdoc />
     public async Task<Result<IFlowDefinition>> GetDefinitionAsync(string key, int? version, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(key))
@@ -59,6 +94,7 @@ public class FlowVault(
         return result;
     }
 
+    /// <inheritdoc />
     public async Task<Result<int>> PublishDefinitionAsync(IFlowDefinition definition, CancellationToken ct)
     {
         if (definition == null)
@@ -90,47 +126,73 @@ public class FlowVault(
         return Result<int>.Success(definition.Version);
     }
 
-    public async Task<Result<IFlow>> CreateInstanceAsync(string definitionKey, Context initialContext, CancellationToken ct)
+
+
+    /// <inheritdoc />
+    public async Task<Result<FlowInstance>> CreateInstanceAsync(string definitionKey, Context initialContext, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(definitionKey))
         {
-            return Result<IFlow>.Failure("Definition key cannot be null or empty");
+            return Result<FlowInstance>.Failure("Definition key cannot be null or empty");
         }
 
         if (initialContext == null)
         {
-            return Result<IFlow>.Failure("Initial context cannot be null");
+            return Result<FlowInstance>.Failure("Initial context cannot be null");
         }
 
         var definitionResult = await _definitionRegistry.GetAsync(definitionKey, null, ct);
         if (definitionResult.IsFailure)
         {
-            await EmitEventAsync(
-                FlowInstanceCreationFailedEvent.Create(
-                    definitionKey,
-                    definitionResult.ErrorMessage ?? "Failed to get definition",
-                    definitionResult.Exception),
-                ct);
-            
-            return Result<IFlow>.Failure(definitionResult.ErrorMessage ?? "Failed to get definition", definitionResult.Exception);
+            return await FailCreationAsync(
+                definitionKey, definitionResult.ErrorMessage ?? "Failed to get definition", definitionResult.Exception, ct);
         }
 
-        var definition = definitionResult.Value!;
-        
+        var definition = definitionResult.Value;
+
         var flowRunner = FlowRunner.Create(definition, initialContext, EventBus, _logger);
         var flow = Flow.Create(flowRunner);
 
-        var saveResult = await _repository.SaveAsync(flow, FlowState.Running, ct);
-        if (saveResult.IsFailure)
+        var snapshotResult = FlowSnapshotBuilder.Build(
+            flow.Id,
+            flow.Context,
+            FlowState.Running,
+            flow.CurrentNodeKey,
+            definition.Key.Name,
+            definition.Version,
+            _timeProvider);
+        if (snapshotResult.IsFailure)
         {
-            await EmitEventAsync(
-                FlowInstanceCreationFailedEvent.Create(
-                    definitionKey,
-                    saveResult.ErrorMessage ?? "Failed to save flow instance",
-                    saveResult.Exception),
-                ct);
-            
-            return Result<IFlow>.Failure(saveResult.ErrorMessage ?? "Failed to save flow instance", saveResult.Exception);
+            return await FailCreationAsync(
+                definitionKey, snapshotResult.ErrorMessage ?? "Failed to build the flow snapshot", snapshotResult.Exception, ct);
+        }
+
+        var protectedResult = await _protector.ProtectAsync(snapshotResult.Value, ct);
+        if (protectedResult.IsFailure)
+        {
+            return await FailCreationAsync(
+                definitionKey, protectedResult.ErrorMessage ?? "Failed to encrypt the flow snapshot", protectedResult.Exception, ct);
+        }
+
+        var now = Now();
+        var record = new FlowInstanceRecord(
+            flow.Id,
+            FlowState.Running,
+            definition.Key.Name,
+            definition.Version,
+            FirstRevision,
+            now,
+            now,
+            null,
+            protectedResult.Value.KeyId,
+            protectedResult.Value.Payload);
+        var transition = new FlowInstanceTransition(flow.Id, null, FlowState.Running, FirstRevision, now);
+
+        var addResult = await _repository.AddAsync(record, transition, ct);
+        if (addResult.IsFailure)
+        {
+            return await FailCreationAsync(
+                definitionKey, addResult.ErrorMessage ?? "Failed to save flow instance", addResult.Exception, ct);
         }
 
         await EmitEventAsync(
@@ -142,85 +204,164 @@ public class FlowVault(
 
         _logger.LogInformation("Created workflow instance {FlowId} from definition {DefinitionKey}", flow.Id, definitionKey);
 
-        return Result<IFlow>.Success(flow);
+        return Result<FlowInstance>.Success(new FlowInstance(flow, FirstRevision));
     }
 
-    public async Task<Result<IFlow>> GetInstanceAsync(Guid id, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<Result<FlowInstance>> GetInstanceAsync(Guid id, CancellationToken ct)
     {
-        var result = await _repository.GetAsync(id, ct);
-        
-        if (result.IsSuccess)
+        var loaded = await LoadSnapshotAsync(id, ct);
+        if (loaded.IsFailure)
         {
-            await EmitEventAsync(
-                FlowInstanceRetrievedEvent.Create(
-                    id,
-                    DateTime.UtcNow),
-                ct);
+            return Result<FlowInstance>.Failure(loaded.ErrorMessage ?? "Failed to get flow instance", loaded.Exception);
         }
 
-        return result;
+        var (record, snapshot) = loaded.Value;
+        if (record.State == FlowState.Completed || record.State == FlowState.Failed)
+        {
+            return Result<FlowInstance>.Failure(
+                $"Flow instance '{id}' is {record.State.Name} and has no node to run; read its data with GetSnapshotAsync");
+        }
+
+        var flowResult = await RebuildFlowAsync(snapshot, ct);
+        if (flowResult.IsFailure)
+        {
+            return Result<FlowInstance>.Failure(flowResult.ErrorMessage ?? "Failed to rebuild the flow", flowResult.Exception);
+        }
+
+        await EmitEventAsync(
+            FlowInstanceRetrievedEvent.Create(
+                id,
+                DateTime.UtcNow),
+            ct);
+
+        return Result<FlowInstance>.Success(new FlowInstance(flowResult.Value, record.Revision));
     }
 
-    public async Task<Result<IEnumerable<IFlow>>> GetRunningInstancesAsync(CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<Result<FlowSnapshot>> GetSnapshotAsync(Guid id, CancellationToken ct)
     {
-        return await _repository.GetByStateAsync(FlowState.Running, ct);
+        var loaded = await LoadSnapshotAsync(id, ct);
+        if (loaded.IsFailure)
+        {
+            return Result<FlowSnapshot>.Failure(loaded.ErrorMessage ?? "Failed to get flow snapshot", loaded.Exception);
+        }
+
+        return Result<FlowSnapshot>.Success(loaded.Value.Snapshot);
     }
 
-    public async Task<Result> SaveInstanceAsync(IFlow flow, FlowState state, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<Result<FlowInstancePage>> ListInstancesAsync(
+        FlowState state,
+        FlowInstancePageRequest request,
+        CancellationToken ct)
     {
-        if (flow == null)
+        if (state == null)
         {
-            return Result.Failure("Flow cannot be null");
+            return Result<FlowInstancePage>.Failure("State cannot be null");
         }
 
-        var existsResult = await _repository.ExistsAsync(flow.Id, ct);
-        if (existsResult.IsFailure)
+        if (request == null)
         {
-            return Result.Failure(existsResult.ErrorMessage ?? "Failed to check if flow exists", existsResult.Exception);
+            return Result<FlowInstancePage>.Failure("Page request cannot be null");
         }
 
-        if (!existsResult.Value)
+        return await _repository.ListByStateAsync(state, request, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<FlowInstance>> SaveInstanceAsync(FlowInstance instance, FlowState state, CancellationToken ct)
+    {
+        if (instance == null)
         {
-            return Result.Failure($"Flow instance with id '{flow.Id}' not found");
+            return Result<FlowInstance>.Failure("Flow instance cannot be null");
         }
 
-        // Validation reads the stored state and the save writes it in two calls, so two
-        // concurrent saves can both pass validation. Deferred to 003.3 (OQ-017).
-        var stateResult = await _repository.GetStateAsync(flow.Id, ct);
-        if (stateResult.IsFailure || stateResult.Value is not { } storedState)
+        if (state == null)
         {
-            await EmitEventAsync(
-                FlowInstanceSaveFailedEvent.Create(
-                    flow.Id,
-                    stateResult.ErrorMessage ?? "Failed to get flow state",
-                    stateResult.Exception),
-                ct);
-            
-            return Result.Failure(stateResult.ErrorMessage ?? "Failed to get flow state", stateResult.Exception);
+            return Result<FlowInstance>.Failure("State cannot be null");
         }
 
-        var transitionResult = await ValidateTransitionAsync(storedState, state);
-        if (transitionResult.IsFailure)
+        var flow = instance.Flow;
+        var storedResult = await _repository.GetAsync(flow.Id, ct);
+        if (storedResult.IsFailure)
         {
-            return transitionResult;
+            return await FailSaveAsync(flow.Id, storedResult.ErrorMessage ?? "Failed to get flow instance", storedResult.Exception, ct);
         }
 
-        var saveResult = await _repository.SaveAsync(flow, state, ct);
-        if (saveResult.IsFailure)
+        var stored = storedResult.Value;
+        if (stored.PurgedAt is not null)
         {
-            await EmitEventAsync(
-                FlowInstanceSaveFailedEvent.Create(
-                    flow.Id,
-                    saveResult.ErrorMessage ?? "Failed to save flow instance",
-                    saveResult.Exception),
-                ct);
-            
-            return Result.Failure(saveResult.ErrorMessage ?? "Failed to save flow instance", saveResult.Exception);
+            return await FailSaveAsync(
+                flow.Id, $"Flow instance '{flow.Id}' is purged and cannot be saved", null, ct);
         }
 
-        if (state != storedState)
+        if (stored.Revision != instance.Revision)
         {
-            await EmitStateChangedEventsAsync(flow.Id, storedState, state, ct);
+            var message = $"Flow instance '{flow.Id}' is at revision {stored.Revision}, not {instance.Revision}";
+            return await FailSaveAsync(flow.Id, message, new FlowInstanceConflictException(flow.Id, message), ct);
+        }
+
+        var stateChanges = state != stored.State;
+        string action = string.Empty;
+        if (stateChanges && !FlowStateTransitions.TryGetAction(stored.State, state, out action))
+        {
+            return await FailSaveAsync(
+                flow.Id, $"Transition from {stored.State.Name} to {state.Name} is not allowed", null, ct);
+        }
+
+        var isFinished = state == FlowState.Completed || state == FlowState.Failed;
+        if (!isFinished && flow.CurrentNodeKey is null)
+        {
+            return await FailSaveAsync(
+                flow.Id, $"Flow instance '{flow.Id}' has no current node and cannot be saved as {state.Name}", null, ct);
+        }
+
+        var snapshotResult = FlowSnapshotBuilder.Build(
+            flow.Id,
+            flow.Context,
+            state,
+            isFinished ? null : flow.CurrentNodeKey,
+            stored.DefinitionKey,
+            stored.DefinitionVersion,
+            _timeProvider);
+        if (snapshotResult.IsFailure)
+        {
+            return await FailSaveAsync(
+                flow.Id, snapshotResult.ErrorMessage ?? "Failed to build the flow snapshot", snapshotResult.Exception, ct);
+        }
+
+        var protectedResult = await _protector.ProtectAsync(snapshotResult.Value, ct);
+        if (protectedResult.IsFailure)
+        {
+            return await FailSaveAsync(
+                flow.Id, protectedResult.ErrorMessage ?? "Failed to encrypt the flow snapshot", protectedResult.Exception, ct);
+        }
+
+        var now = Now();
+        var newRevision = instance.Revision + 1;
+        var record = stored with
+        {
+            State = state,
+            UpdatedAt = now,
+            KeyId = protectedResult.Value.KeyId,
+            Payload = protectedResult.Value.Payload,
+        };
+        var transition = stateChanges
+            ? new FlowInstanceTransition(flow.Id, stored.State, state, newRevision, now)
+            : null;
+
+        var updateResult = await _repository.UpdateAsync(record, instance.Revision, transition, ct);
+        if (updateResult.IsFailure)
+        {
+            return await FailSaveAsync(
+                flow.Id, updateResult.ErrorMessage ?? "Failed to save flow instance", updateResult.Exception, ct);
+        }
+
+        if (stateChanges)
+        {
+            await DispatchTransitionAsync(stored.State, action);
+            await EmitStateChangedEventsAsync(flow.Id, stored.State, state, ct);
         }
 
         await EmitEventAsync(
@@ -232,44 +373,142 @@ public class FlowVault(
 
         _logger.LogDebug("Saved workflow instance {FlowId} in state {State}", flow.Id, state.Name);
 
-        return Result.Success();
+        return Result<FlowInstance>.Success(instance with { Revision = newRevision });
     }
 
     /// <inheritdoc />
-    public async Task<Result<IFlow>> RestoreInstanceAsync(FlowSnapshot snapshot, CancellationToken ct)
+    public async Task<Result<FlowInstance>> RestoreInstanceAsync(FlowSnapshot snapshot, CancellationToken ct)
     {
         if (snapshot == null)
         {
-            return Result<IFlow>.Failure("Snapshot cannot be null");
+            return Result<FlowInstance>.Failure("Snapshot cannot be null");
         }
 
         if (snapshot.State == FlowState.Completed || snapshot.State == FlowState.Failed)
         {
-            return Result<IFlow>.Failure($"Flow instance '{snapshot.InstanceId}' is {snapshot.State.Name} and cannot be restored");
+            return Result<FlowInstance>.Failure($"Flow instance '{snapshot.InstanceId}' is {snapshot.State.Name} and cannot be restored");
         }
 
+        var flowResult = await RebuildFlowAsync(snapshot, ct);
+        if (flowResult.IsFailure)
+        {
+            return Result<FlowInstance>.Failure(flowResult.ErrorMessage ?? "Failed to rebuild the flow", flowResult.Exception);
+        }
+
+        var protectedResult = await _protector.ProtectAsync(snapshot, ct);
+        if (protectedResult.IsFailure)
+        {
+            return await FailSaveAsync(
+                snapshot.InstanceId, protectedResult.ErrorMessage ?? "Failed to encrypt the flow snapshot", protectedResult.Exception, ct);
+        }
+
+        var now = Now();
+        var record = new FlowInstanceRecord(
+            snapshot.InstanceId,
+            snapshot.State,
+            snapshot.DefinitionKey,
+            snapshot.DefinitionVersion,
+            FirstRevision,
+            now,
+            now,
+            null,
+            protectedResult.Value.KeyId,
+            protectedResult.Value.Payload);
+        var transition = new FlowInstanceTransition(snapshot.InstanceId, null, snapshot.State, FirstRevision, now);
+
+        var addResult = await _repository.AddAsync(record, transition, ct);
+        if (addResult.IsFailure)
+        {
+            return await FailSaveAsync(
+                snapshot.InstanceId, addResult.ErrorMessage ?? "Failed to save restored flow instance", addResult.Exception, ct);
+        }
+
+        _logger.LogInformation("Restored workflow instance {FlowId} at node {NodeKey}", snapshot.InstanceId, snapshot.CurrentNode);
+
+        return Result<FlowInstance>.Success(new FlowInstance(flowResult.Value, FirstRevision));
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> PurgeInstanceAsync(Guid id, CancellationToken ct)
+    {
+        var storedResult = await _repository.GetAsync(id, ct);
+        if (storedResult.IsFailure)
+        {
+            return Result.Failure(storedResult.ErrorMessage ?? "Failed to get flow instance", storedResult.Exception);
+        }
+
+        var stored = storedResult.Value;
+        if (stored.State != FlowState.Completed && stored.State != FlowState.Failed)
+        {
+            return Result.Failure($"Flow instance '{id}' is {stored.State.Name} and cannot be purged; only Completed or Failed instances can");
+        }
+
+        if (stored.PurgedAt is not null)
+        {
+            return Result.Success();
+        }
+
+        var checkResult = await _protector.UnprotectAsync(stored, ct);
+        if (checkResult.IsFailure)
+        {
+            return Result.Failure(checkResult.ErrorMessage ?? "Failed to read the flow snapshot", checkResult.Exception);
+        }
+
+        var purgeResult = await _repository.PurgeAsync(id, stored.Revision, Now(), ct);
+        if (purgeResult.IsSuccess)
+        {
+            _logger.LogInformation("Purged workflow instance {FlowId}", id);
+        }
+
+        return purgeResult;
+    }
+
+    /// <summary>
+    /// Reads a record and decrypts its snapshot. A purged instance fails before any decryption.
+    /// </summary>
+    private async Task<Result<(FlowInstanceRecord Record, FlowSnapshot Snapshot)>> LoadSnapshotAsync(Guid id, CancellationToken ct)
+    {
+        var storedResult = await _repository.GetAsync(id, ct);
+        if (storedResult.IsFailure)
+        {
+            return Result<(FlowInstanceRecord, FlowSnapshot)>.Failure(
+                storedResult.ErrorMessage ?? "Failed to get flow instance", storedResult.Exception);
+        }
+
+        var stored = storedResult.Value;
+        if (stored.PurgedAt is not null)
+        {
+            return Result<(FlowInstanceRecord, FlowSnapshot)>.Failure(
+                $"Flow instance '{id}' is purged and its snapshot is no longer stored");
+        }
+
+        var snapshotResult = await _protector.UnprotectAsync(stored, ct);
+        if (snapshotResult.IsFailure)
+        {
+            return Result<(FlowInstanceRecord, FlowSnapshot)>.Failure(
+                snapshotResult.ErrorMessage ?? "Failed to read the flow snapshot", snapshotResult.Exception);
+        }
+
+        return Result<(FlowInstanceRecord, FlowSnapshot)>.Success((stored, snapshotResult.Value));
+    }
+
+    /// <summary>
+    /// Builds a flow at the snapshot's current node, with the snapshot's id and context.
+    /// </summary>
+    private async Task<Result<IFlow>> RebuildFlowAsync(FlowSnapshot snapshot, CancellationToken ct)
+    {
         if (snapshot.CurrentNode is not { Length: > 0 } currentNodeName)
         {
             return Result<IFlow>.Failure($"Snapshot of flow instance '{snapshot.InstanceId}' has no current node");
         }
 
-        var existsResult = await _repository.ExistsAsync(snapshot.InstanceId, ct);
-        if (existsResult.IsFailure)
-        {
-            return Result<IFlow>.Failure(existsResult.ErrorMessage ?? "Failed to check the flow instance", existsResult.Exception);
-        }
-
-        if (existsResult.Value)
-        {
-            return Result<IFlow>.Failure($"Flow instance '{snapshot.InstanceId}' is already stored and cannot be restored over it");
-        }
-
         var definitionResult = await _definitionRegistry.GetAsync(snapshot.DefinitionKey, snapshot.DefinitionVersion, ct);
-        if (definitionResult.IsFailure || definitionResult.Value is not { } definition)
+        if (definitionResult.IsFailure)
         {
             return Result<IFlow>.Failure(definitionResult.ErrorMessage ?? "Failed to get definition", definitionResult.Exception);
         }
 
+        var definition = definitionResult.Value;
         var currentNodeKey = CommonNamedKey.Create(currentNodeName);
         if (!definition.HasNode(currentNodeKey))
         {
@@ -278,58 +517,54 @@ public class FlowVault(
         }
 
         var contextResult = new FlowSnapshotRestorer().Restore(snapshot);
-        if (contextResult.IsFailure || contextResult.Value is not { } context)
+        if (contextResult.IsFailure)
         {
             return Result<IFlow>.Failure(contextResult.ErrorMessage ?? "Failed to restore context", contextResult.Exception);
         }
 
-        var flowRunner = FlowRunner.Create(definition, context, currentNodeKey, EventBus, _logger);
-        var flow = Flow.Create(snapshot.InstanceId, flowRunner);
+        var flowRunner = FlowRunner.Create(definition, contextResult.Value, currentNodeKey, EventBus, _logger);
+        return Result<IFlow>.Success(Flow.Create(snapshot.InstanceId, flowRunner));
+    }
 
-        var saveResult = await _repository.SaveAsync(flow, snapshot.State, ct);
-        if (saveResult.IsFailure)
-        {
-            await EmitEventAsync(
-                FlowInstanceSaveFailedEvent.Create(
-                    snapshot.InstanceId,
-                    saveResult.ErrorMessage ?? "Failed to save restored flow instance",
-                    saveResult.Exception),
-                ct);
+    private async Task<Result<FlowInstance>> FailCreationAsync(
+        string definitionKey,
+        string message,
+        Exception? exception,
+        CancellationToken ct)
+    {
+        await EmitEventAsync(FlowInstanceCreationFailedEvent.Create(definitionKey, message, exception), ct);
 
-            return Result<IFlow>.Failure(saveResult.ErrorMessage ?? "Failed to save restored flow instance", saveResult.Exception);
-        }
+        return Result<FlowInstance>.Failure(message, exception);
+    }
 
-        _logger.LogInformation("Restored workflow instance {FlowId} at node {NodeKey}", flow.Id, currentNodeName);
+    private async Task<Result<FlowInstance>> FailSaveAsync(
+        Guid flowId,
+        string message,
+        Exception? exception,
+        CancellationToken ct)
+    {
+        await EmitEventAsync(FlowInstanceSaveFailedEvent.Create(flowId, message, exception), ct);
 
-        return Result<IFlow>.Success(flow);
+        return Result<FlowInstance>.Failure(message, exception);
     }
 
     /// <summary>
-    /// Checks a move from the stored state to the requested state with a transient machine.
-    /// Saving the stored state again is always allowed and needs no action.
+    /// Runs the transient machine for a state change that is already stored, so its machine events are
+    /// sent only for committed writes. The pair was validated before the write.
     /// </summary>
-    private async Task<Result> ValidateTransitionAsync(FlowState from, FlowState to)
+    private async Task DispatchTransitionAsync(FlowState from, string action)
     {
-        if (from == to)
-        {
-            return Result.Success();
-        }
+        var machine = await Machine.CreateAsync(FlowStateTransitions.Definition, CommonNamedKey.Create(from.Name), EventBus);
+        await machine.DispatchAsync(action);
+    }
 
-        if (!FlowStateTransitions.TryGetAction(from, to, out var action))
-        {
-            return Result.Failure($"Transition from {from.Name} to {to.Name} is not allowed");
-        }
-
-        try
-        {
-            var machine = await Machine.CreateAsync(FlowStateTransitions.Definition, CommonNamedKey.Create(from.Name), EventBus);
-            await machine.DispatchAsync(action);
-            return Result.Success();
-        }
-        catch (Exception exception) when (exception is StateNotFoundException or ActionNotFoundException)
-        {
-            return Result.Failure(exception.Message, exception);
-        }
+    /// <summary>
+    /// The current time in UTC, cut to whole microseconds so a database cannot reorder the paging cursor.
+    /// </summary>
+    private DateTime Now()
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        return new DateTime(now.Ticks - now.Ticks % TicksPerMicrosecond, DateTimeKind.Utc);
     }
 
     private async Task EmitStateChangedEventsAsync(Guid flowId, FlowState from, FlowState to, CancellationToken ct)
@@ -358,21 +593,24 @@ public class FlowVault(
             ct);
     }
 
+    /// <summary>
+    /// Creates a vault. See <see cref="FlowVault(IFlowDefinitionRegistry, IFlowInstanceRepository, IKeyProvider, IEventBus, ILogger{FlowVault}, TimeProvider)"/>.
+    /// </summary>
+    /// <param name="definitionRegistry">Where definitions are published and read.</param>
+    /// <param name="repository">Where instance records are stored. Pass <c>InMemoryFlowRepository.Create()</c> for tests.</param>
+    /// <param name="keyProvider">Supplies the keys that encrypt the stored snapshots.</param>
+    /// <param name="eventBus">Event bus for the vault events.</param>
+    /// <param name="logger">Logger of the vault and of the flows it creates.</param>
+    /// <param name="timeProvider">Clock, or null to use <see cref="TimeProvider.System"/>.</param>
+    /// <returns>A new vault.</returns>
     public static FlowVault Create(
         IFlowDefinitionRegistry definitionRegistry,
-        IFlowRepository repository,
+        IFlowInstanceRepository repository,
+        IKeyProvider keyProvider,
         IEventBus eventBus,
-        ILogger<FlowVault> logger)
+        ILogger<FlowVault> logger,
+        TimeProvider? timeProvider = null)
     {
-        return new FlowVault(definitionRegistry, repository, eventBus, logger);
-    }
-
-    public static FlowVault Create(
-        IFlowDefinitionRegistry definitionRegistry,
-        IEventBus eventBus,
-        ILogger<FlowVault> logger)
-    {
-        var repository = InMemoryFlowRepository.Create();
-        return new FlowVault(definitionRegistry, repository, eventBus, logger);
+        return new FlowVault(definitionRegistry, repository, keyProvider, eventBus, logger, timeProvider);
     }
 }
