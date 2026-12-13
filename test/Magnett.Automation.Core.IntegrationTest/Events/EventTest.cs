@@ -177,7 +177,7 @@ public class EventTest
         }, cancellationToken);
     }
 
-    private static async Task WaitForProcessingCompletion(
+    private async static Task WaitForProcessingCompletion(
         MetricsRegistry metricsRegistry, 
         ILogger<EventTest> logger, 
         int eventCount, 

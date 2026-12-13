@@ -69,8 +69,6 @@ public class Saga
         
         await Task.WhenAll(flowExit);
 
-        var snapShot = context.GetSnapshot();
-        
         return new SagaResponse(
             context.Value(_orderField)!,
             context.Value(_paymentField)!,

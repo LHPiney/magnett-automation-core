@@ -16,7 +16,7 @@ public sealed class OnboardingStateMachine : Machine
         
     }
 
-    public static async Task<OnboardingStateMachine> CreateAsync(IEventBus eventBus)
+    public async static Task<OnboardingStateMachine> CreateAsync(IEventBus eventBus)
     {
         var machine = new OnboardingStateMachine(OnboardingStateMachineDefinition.Definition, eventBus);
         await machine.InitializeAsync();

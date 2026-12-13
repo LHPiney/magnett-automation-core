@@ -17,6 +17,7 @@
         <AssemblyVersion>0.1.0</AssemblyVersion>
         <LangVersion>13</LangVersion>
         <Nullable>enable</Nullable>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <PackageProjectUrl>https://github.com/LHPiney/magnett-automation-core</PackageProjectUrl>
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
         <IncludeSymbols>true</IncludeSymbols>

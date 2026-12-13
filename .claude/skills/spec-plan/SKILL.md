@@ -8,8 +8,7 @@ description: Draft plan.md for an approved SDD spec by exploring the codebase wi
 Produces `.specs-work/NNN-short-name/plan.md`, a local working file that is git-ignored and never committed. It does not write tasks.
 
 ## Preconditions
-- The spec exists at `specs/NNN-short-name/spec.md` and has `status: approved`.
-- If the spec is `draft`, stop and ask the author to approve it first. Do not proceed.
+- The spec status is `approved`. Otherwise stop: `draft` means open questions, `in-review` means the architect is checking, `reviewed` means the author must approve or resolve the findings.
 - If the spec has open questions, stop and list them.
 
 ## Steps

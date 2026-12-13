@@ -1,6 +1,8 @@
 ---
-id: NNN-short-name
-status: draft            # draft | approved | implemented
+id: NNN-short-name       # child specs use NNN.n (see specs/README.md)
+parent: none             # NNN of the parent spec, or none
+depends-on: []           # child ids this spec needs, e.g. [003.1]
+status: draft            # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: small              # small | standard (see specs/README.md)
 ---
 

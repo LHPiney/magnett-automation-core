@@ -1,7 +1,10 @@
 ﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.StateMachines;
+using Magnett.Automation.Core.StateMachines.Events;
 using Magnett.Automation.Core.StateMachines.Exceptions;
 using Magnett.Automation.Core.StateMachines.Implementations;
 using Magnett.Automation.Core.UnitTest.WorkFlows.Fakes;
@@ -251,5 +254,33 @@ public class MachineTest
         
         Assert.NotNull(machine.Current);
         Assert.True(isEqualToKey);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenInitialStateGiven_StartsInThatState_AndEmitsNoOnMachineInit()
+    {
+        var definition = new Mock<IMachineDefinition>();
+        var initialState = new Mock<IState>();
+        var finalState = new Mock<IState>();
+        definition.Setup(def => def.InitialState).Returns(initialState.Object);
+        definition.Setup(def => def.GetState(FinalStateKey)).Returns(finalState.Object);
+        definition.Setup(def => def.HasState(FinalStateKey)).Returns(true);
+        var eventBus = new Mock<IEventBus>();
+
+        var machine = await Machine.CreateAsync(definition.Object, FinalStateKey, eventBus.Object);
+
+        Assert.Equal(finalState.Object, machine.Current);
+        eventBus.Verify(bus => bus.PublishAsync(It.IsAny<OnMachineInit>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenStateUnknown_ThrowsStateNotFoundException()
+    {
+        var definition = new Mock<IMachineDefinition>();
+        definition.Setup(def => def.InitialState).Returns(new Mock<IState>().Object);
+        definition.Setup(def => def.HasState(NotFoundStateKey)).Returns(false);
+
+        await Assert.ThrowsAsync<StateNotFoundException>(() =>
+            Machine.CreateAsync(definition.Object, NotFoundStateKey));
     }
 }

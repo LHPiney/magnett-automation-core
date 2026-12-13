@@ -77,7 +77,7 @@ public record FlowInstanceCreationFailedEvent(
 ---
 
 ### 5. FlowInstanceStateChangedEvent
-**Cuándo se emite:** Cuando el estado de una instancia cambia (`PauseInstanceAsync`, `ResumeInstanceAsync`, o cambios de estado internos).
+**When it is emitted:** When the state of an instance changes through `SaveInstanceAsync` (the orchestrator pauses or resumes the `IFlow`, then saves the state).
 
 **Datos:**
 ```csharp
@@ -99,7 +99,7 @@ public record FlowInstanceStateChangedEvent(
 ---
 
 ### 6. FlowInstancePausedEvent
-**Cuándo se emite:** Cuando una instancia es pausada exitosamente (`PauseInstanceAsync`).
+**When it is emitted:** When an instance is saved as `Paused` successfully (`SaveInstanceAsync` with `FlowState.Paused`).
 
 **Datos:**
 ```csharp
@@ -118,7 +118,7 @@ public record FlowInstancePausedEvent(
 ---
 
 ### 7. FlowInstanceResumedEvent
-**Cuándo se emite:** Cuando una instancia es reanudada exitosamente (`ResumeInstanceAsync`).
+**When it is emitted:** When an instance is saved as `Running` after a resume, successfully (`SaveInstanceAsync` with `FlowState.Running`).
 
 **Datos:**
 ```csharp
@@ -133,7 +133,7 @@ public record FlowInstanceResumedEvent(
 ---
 
 ### 8. FlowInstanceSavedEvent
-**Cuándo se emite:** Cuando una instancia es guardada exitosamente (`SaveInstanceAsync`).
+**When it is emitted:** When an instance is saved successfully (`SaveInstanceAsync`).
 
 **Datos:**
 ```csharp

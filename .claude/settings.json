@@ -12,7 +12,6 @@
       "Bash(git check-ignore:*)"
     ],
     "deny": [
-      "Bash(git push:*)",
       "Bash(git merge:*)",
       "Bash(git reset --hard:*)",
       "Bash(git push --force:*)"

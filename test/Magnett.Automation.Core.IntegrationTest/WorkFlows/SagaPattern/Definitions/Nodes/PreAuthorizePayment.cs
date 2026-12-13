@@ -44,7 +44,7 @@ public class PreAuthorizePayment(CommonNamedKey name, IEventBus eventBus) : Node
             $"Payment denied, amount of [{_payment.Amount}] credit [{_credit}]");
     }    
 
-    protected override async Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
+    protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {

@@ -127,109 +127,6 @@ public class FlowVaultEventsTest
     }
 
     [Fact]
-    public async Task PauseInstanceAsync_WhenSuccessful_EmitsFlowInstancePausedAndStateChangedEvents()
-    {
-        var vault = CreateVault();
-        var definitionKey = "test-flow";
-        var definition = CreateTestDefinition(definitionKey, 1);
-        var initialContext = Context.Create(_eventBus);
-        
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
-
-        var createResult = await vault.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
-        Assert.True(createResult.IsSuccess);
-        
-        var initialEventCount = vault.LocalEvents.Count;
-
-        var pauseResult = await vault.PauseInstanceAsync(createResult.Value!.Id, CancellationToken.None);
-
-        Assert.True(pauseResult.IsSuccess);
-        Assert.Equal(initialEventCount + 2, vault.LocalEvents.Count);
-        
-        var newEvents = vault.LocalEvents.Skip(initialEventCount).ToList();
-        var pausedEvent = newEvents.OfType<FlowInstancePausedEvent>().FirstOrDefault();
-        Assert.NotNull(pausedEvent);
-        Assert.Equal(createResult.Value.Id, pausedEvent!.FlowId);
-
-        var stateChangedEvent = newEvents.OfType<FlowInstanceStateChangedEvent>().FirstOrDefault();
-        Assert.NotNull(stateChangedEvent);
-        Assert.Equal(createResult.Value.Id, stateChangedEvent!.FlowId);
-        Assert.Equal("Running", stateChangedEvent.PreviousState);
-        Assert.Equal("Paused", stateChangedEvent.NewState);
-    }
-
-    [Fact]
-    public async Task ResumeInstanceAsync_WhenSuccessful_EmitsFlowInstanceResumedAndStateChangedEvents()
-    {
-        var vault = CreateVault();
-        var definitionKey = "test-flow";
-        var definition = CreateTestDefinition(definitionKey, 1);
-        var initialContext = Context.Create(_eventBus);
-        
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
-
-        var createResult = await vault.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
-        Assert.True(createResult.IsSuccess);
-        
-        var pauseResult = await vault.PauseInstanceAsync(createResult.Value!.Id, CancellationToken.None);
-        Assert.True(pauseResult.IsSuccess);
-        
-        var pauseStateChangedEvents = vault.LocalEvents.OfType<FlowInstanceStateChangedEvent>().ToList();
-        var lastPauseEvent = pauseStateChangedEvents.LastOrDefault();
-        Assert.NotNull(lastPauseEvent);
-        Assert.Equal("Paused", lastPauseEvent!.NewState);
-        
-        var initialEventCount = vault.LocalEvents.Count;
-
-        var resumeResult = await vault.ResumeInstanceAsync(createResult.Value.Id, CancellationToken.None);
-
-        Assert.True(resumeResult.IsSuccess);
-        Assert.Equal(initialEventCount + 2, vault.LocalEvents.Count);
-        
-        var newEvents = vault.LocalEvents.Skip(initialEventCount).ToList();
-        var resumedEvent = newEvents.OfType<FlowInstanceResumedEvent>().FirstOrDefault();
-        Assert.NotNull(resumedEvent);
-        Assert.Equal(createResult.Value.Id, resumedEvent!.FlowId);
-
-        var stateChangedEvents = newEvents.OfType<FlowInstanceStateChangedEvent>().ToList();
-        Assert.Single(stateChangedEvents);
-        var stateChangedEvent = stateChangedEvents.First();
-        Assert.Equal(createResult.Value.Id, stateChangedEvent.FlowId);
-        Assert.Equal("Paused", stateChangedEvent.PreviousState);
-        Assert.Equal("Running", stateChangedEvent.NewState);
-    }
-
-    [Fact]
-    public async Task PauseInstanceAsync_WhenAlreadyPaused_DoesNotEmitEvents()
-    {
-        var vault = CreateVault();
-        var definitionKey = "test-flow";
-        var definition = CreateTestDefinition(definitionKey, 1);
-        var initialContext = Context.Create(_eventBus);
-        
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
-
-        var createResult = await vault.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
-        Assert.True(createResult.IsSuccess);
-        
-        var pauseResult1 = await vault.PauseInstanceAsync(createResult.Value!.Id, CancellationToken.None);
-        Assert.True(pauseResult1.IsSuccess);
-        
-        var initialEventCount = vault.LocalEvents.Count;
-
-        var pauseResult2 = await vault.PauseInstanceAsync(createResult.Value.Id, CancellationToken.None);
-        Assert.True(pauseResult2.IsSuccess);
-        
-        Assert.Equal(initialEventCount, vault.LocalEvents.Count);
-    }
-
-    [Fact]
     public async Task CreateInstanceAsync_WhenFails_EmitsFlowInstanceCreationFailedEvent()
     {
         var vault = CreateVault();
@@ -392,7 +289,7 @@ public class FlowVaultEventsTest
         
         var initialEventCount = vault.LocalEvents.Count;
 
-        var saveResult = await vault.SaveInstanceAsync(createResult.Value!, CancellationToken.None);
+        var saveResult = await vault.SaveInstanceAsync(createResult.Value!, FlowState.Running, CancellationToken.None);
 
         Assert.True(saveResult.IsSuccess);
         Assert.Equal(initialEventCount + 1, vault.LocalEvents.Count);
@@ -430,7 +327,7 @@ public class FlowVaultEventsTest
         
         var initialEventCount = vaultWithMockRepo.LocalEvents.Count;
 
-        var saveResult = await vaultWithMockRepo.SaveInstanceAsync(createResult.Value!, CancellationToken.None);
+        var saveResult = await vaultWithMockRepo.SaveInstanceAsync(createResult.Value!, FlowState.Running, CancellationToken.None);
 
         Assert.True(saveResult.IsFailure);
         Assert.Equal(initialEventCount + 1, vaultWithMockRepo.LocalEvents.Count);
@@ -466,7 +363,7 @@ public class FlowVaultEventsTest
         
         var initialEventCount = vaultWithMockRepo.LocalEvents.Count;
 
-        var saveResult = await vaultWithMockRepo.SaveInstanceAsync(createResult.Value!, CancellationToken.None);
+        var saveResult = await vaultWithMockRepo.SaveInstanceAsync(createResult.Value!, FlowState.Running, CancellationToken.None);
 
         Assert.True(saveResult.IsFailure);
         Assert.Equal(initialEventCount + 1, vaultWithMockRepo.LocalEvents.Count);

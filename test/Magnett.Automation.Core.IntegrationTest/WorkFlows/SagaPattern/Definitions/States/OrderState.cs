@@ -11,7 +11,7 @@ public sealed class OrderState : Machine
     {
     }
 
-    public static async Task<OrderState> CreateAsync(IEventBus eventBus)
+    public async static Task<OrderState> CreateAsync(IEventBus eventBus)
     {
         var orderState = new OrderState(OrderDefinition.Definition, eventBus);
 

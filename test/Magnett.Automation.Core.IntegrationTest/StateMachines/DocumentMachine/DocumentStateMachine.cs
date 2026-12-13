@@ -16,7 +16,7 @@ public sealed class DocumentStateMachine : Machine
         
     }
 
-    public static async Task<DocumentStateMachine> CreateAsync(IEventBus eventBus)
+    public async static Task<DocumentStateMachine> CreateAsync(IEventBus eventBus)
     {
         var machine = new DocumentStateMachine(DocumentStateMachineDefinition.Definition, eventBus);
         await machine.InitializeAsync();

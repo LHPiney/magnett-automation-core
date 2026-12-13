@@ -55,7 +55,7 @@ public class Order
 return this;
     }
 
-    public static async Task<Order> CreateAsync(double amount, string description, IEventBus eventBus)
+    public async static Task<Order> CreateAsync(double amount, string description, IEventBus eventBus)
     {
         return await new Order(amount, description, eventBus)
             .InitStateMachineAsync();

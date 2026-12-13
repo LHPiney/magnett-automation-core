@@ -22,7 +22,7 @@ public class ConfirmPayment(CommonNamedKey name, IEventBus eventBus) : NodeAsync
     private readonly ContextField<bool> _canMakePayment = ContextField<bool>.WithName("CanMakePayment");
     private readonly ContextField<Payment> _paymentField = ContextField<Payment>.WithName("Payment");
 
-    private static async Task<NodeExit> Confirm(Payment payment)
+    private async static Task<NodeExit> Confirm(Payment payment)
     {
         await payment.State.DispatchAsync(PaymentDefinition.Action.Confirm);
 
@@ -31,7 +31,7 @@ public class ConfirmPayment(CommonNamedKey name, IEventBus eventBus) : NodeAsync
             $"Payment is Done");
     }
     
-    private static async Task<NodeExit> Fail(Payment payment)
+    private async static Task<NodeExit> Fail(Payment payment)
     {
        await payment.State.DispatchAsync(PaymentDefinition.Action.Cancel);
 
@@ -41,7 +41,7 @@ public class ConfirmPayment(CommonNamedKey name, IEventBus eventBus) : NodeAsync
     }
 
 
-    protected override async Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
+    protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {

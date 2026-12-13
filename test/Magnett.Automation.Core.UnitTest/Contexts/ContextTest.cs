@@ -2,6 +2,7 @@
 using Magnett.Automation.Core.Events;
 using Moq;
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -491,5 +492,114 @@ public class ContextTest
             }));
         }
         await Task.WhenAll(tasks);
+    }
+
+    [Fact]
+    public async Task Root_WhenContextHasFieldsAndSubcontext_ReturnsNestedContextView()
+    {
+        // Arrange
+        var eventBus = new Mock<IEventBus>();
+        var child = Context.Create(eventBus.Object);
+        await child.StoreAsync(CtxField, "child value");
+        var root = Context.Create(eventBus.Object);
+        await root.StoreAsync(CtxField, FieldValue);
+        await root.StoreAsync(ContextField<Context>.WithName("child"), child);
+
+        // Act
+        var view = root.Root;
+
+        // Assert
+        Assert.Equal(root.Id, view.Id);
+        Assert.Equal(root.CreatedAt, view.CreatedAt);
+        var nameField = Assert.Single(view.Fields, f => f.Name == "OkFieldName");
+        Assert.Equal(typeof(string), nameField.ValueType);
+        Assert.Equal(FieldValue, nameField.Value);
+        var childField = Assert.Single(view.Fields, f => f.Name == "child");
+        var childView = Assert.IsType<ContextView>(childField.Value);
+        Assert.Equal(child.Id, childView.Id);
+    }
+    [Fact]
+    public async Task Root_WhenContextHasCycle_DoesNotRecurse()
+    {
+        // Arrange
+        var eventBus = new Mock<IEventBus>();
+        var context = Context.Create(eventBus.Object);
+        await context.StoreAsync(ContextField<Context>.WithName("self"), context);
+
+        // Act
+        var view = context.Root;
+
+        // Assert
+        var self = Assert.Single(view.Fields, f => f.Name == "self");
+        var inner = Assert.IsType<ContextView>(self.Value);
+        Assert.Empty(inner.Fields);
+    }
+
+    [Fact]
+    public void Restore_WhenCalledWithIdAndFields_ReturnsContextWithStoredIdAndCreatedAt()
+    {
+        // Arrange
+        var eventBus = new Mock<IEventBus>();
+        var id = Guid.NewGuid();
+        var createdAt = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var fields = new[] { new ContextFieldView("OkFieldName", typeof(string), FieldValue) };
+
+        // Act
+        var context = Context.Restore(id, createdAt, fields, eventBus.Object);
+
+        // Assert
+        Assert.Equal(id, context.Id);
+        Assert.Equal(createdAt, context.CreatedAt);
+        Assert.Equal(FieldValue, context.Value(CtxField));
+    }
+
+    [Fact]
+    public void Restore_WhenNestedViewsAre1000Levels_ReturnsContextWithSameDepth()
+    {
+        // Arrange
+        var view = new ContextView(Guid.NewGuid(), DateTime.UtcNow, Array.Empty<ContextFieldView>());
+        for (var level = 0; level < 1000; level++)
+        {
+            view = new ContextView(Guid.NewGuid(), DateTime.UtcNow,
+                new[] { new ContextFieldView("child", typeof(ContextView), view) });
+        }
+
+        // Act
+        var root = Context.Restore(view.Id, view.CreatedAt, view.Fields);
+
+        // Assert
+        var depth = 0;
+        var current = root.Root;
+        while (current.Fields.Count > 0)
+        {
+            current = Assert.IsType<ContextView>(current.Fields[0].Value);
+            depth++;
+        }
+        Assert.Equal(1000, depth);
+    }
+
+    [Fact]
+    public async Task Root_WhenFieldIsDeclaredAsInterface_ReturnsDeclaredValueType()
+    {
+        // Arrange
+        var eventBus = new Mock<IEventBus>();
+        var context = Context.Create(eventBus.Object);
+        await context.StoreAsync(ContextField<IDisposable>.WithName("iface"), (IDisposable)new MemoryStream());
+
+        // Act
+        var view = context.Root;
+        var restored = Context.Restore(Guid.NewGuid(), DateTime.UtcNow, view.Fields).Root;
+
+        // Assert
+        var field = Assert.Single(view.Fields, f => f.Name == "iface");
+        Assert.Equal(typeof(IDisposable), field.ValueType);
+        Assert.IsType<MemoryStream>(field.Value);
+        Assert.Equal(typeof(IDisposable), Assert.Single(restored.Fields).ValueType);
+    }
+
+    [Fact]
+    public void Restore_WhenFieldsAreNull_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() => Context.Restore(Guid.NewGuid(), DateTime.UtcNow, null!));
     }
 }

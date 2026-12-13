@@ -1,5 +1,9 @@
 ﻿namespace Magnett.Automation.Core.WorkFlows.Runtimes;
 
+/// <summary>
+/// Represents the state of a node in the workflow runtime.
+/// This enumeration defines the possible states a node can be in during its execution.
+/// </summary>
 public record NodeState : Enumeration
 {
     private const int IdleId = 0;
@@ -22,6 +26,13 @@ public record NodeState : Enumeration
     {
     }
 
+    /// <summary>
+    /// Returns the <see cref="NodeState"/> instance corresponding to the provided <paramref name="name"/>.
+    /// If the <paramref name="name"/> is null, it returns the <see cref="Idle"/> state. If the <paramref name="name"/> does not match any known state, an <see cref="ArgumentOutOfRangeException"/> is thrown.
+    /// </summary>
+    /// <param name="name"></param>
+    /// <returns></returns>
+    /// <exception cref="ArgumentOutOfRangeException"></exception>
     public static NodeState WithName(CommonNamedKey? name)
     {
         if (name == null) return Idle;

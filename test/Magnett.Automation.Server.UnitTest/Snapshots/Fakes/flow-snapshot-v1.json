@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "instanceId": "2f6c0000-0000-0000-0000-000000000001",
+  "state": "Running",
+  "currentNode": "wait-manager",
+  "definition": { "key": "order-approval", "version": 3 },
+  "contextId": "7c200000-0000-0000-0000-000000000002",
+  "contextCreatedAt": "2026-11-28T09:50:00Z",
+  "generatedAt": "2026-11-28T10:00:00Z",
+  "types": [
+    { "id": 1, "kind": "simple", "name": "decimal" },
+    { "id": 2, "kind": "simple", "name": "string" },
+    { "id": 3, "kind": "complex", "name": "Magnett.Automation.Server.UnitTest.Snapshots.Fakes.Address", "assembly": "Magnett.Automation.Server.UnitTest" },
+    { "id": 4, "kind": "context" }
+  ],
+  "nodes": [
+    { "id": 1, "parentId": null, "name": "order", "typeId": 4, "contextId": "9a1e0000-0000-0000-0000-000000000003", "createdAt": "2026-11-28T09:55:00Z", "value": null },
+    { "id": 2, "parentId": 1, "name": "total", "typeId": 1, "value": 12.5 },
+    { "id": 3, "parentId": 1, "name": "buyer", "typeId": 2, "value": "Ana" },
+    { "id": 4, "parentId": 1, "name": "shipping", "typeId": 3, "value": { "street": "Main 1" } },
+    { "id": 5, "parentId": null, "name": "notes", "typeId": 2, "value": null }
+  ]
+}

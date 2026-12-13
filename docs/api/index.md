@@ -122,6 +122,68 @@ public class Machine : IMachine
 
 ## Workflows
 
+### IFlow and Flow
+
+A flow instance. It runs the nodes of a definition through an `IFlowRunner`.
+
+```csharp
+public interface IFlow
+{
+    Guid Id { get; }
+    Context Context { get; }
+    CommonNamedKey? CurrentNodeKey { get; }
+    Task<NodeExit> Run(CancellationToken cancellationToken = default);
+    Result Pause();
+    Result Resume();
+}
+
+public class Flow : IFlow
+{
+    public static IFlow Create(IFlowRunner flowRunner);
+    public static IFlow Create(Guid id, IFlowRunner flowRunner);
+}
+```
+
+#### Methods
+
+- **Create(IFlowRunner flowRunner)**: Creates a flow with a new id.
+- **Create(Guid id, IFlowRunner flowRunner)**: Creates a flow that keeps the given id. Use it to restore a stored instance.
+- **Run(CancellationToken cancellationToken)**: Runs nodes until the flow ends or a pause is requested. Returns the exit of the last node, or `ExitState.Paused` when it stops for a pause.
+- **Pause()**: Requests a pause. The running node finishes and the next node does not start. Always succeeds.
+- **Resume()**: Clears the pause request, so the next `Run` starts from the pending node. Fails when no pause is requested.
+- **CurrentNodeKey**: Key of the node that runs next, or `null` when the flow has finished.
+
+```csharp
+var flow = Flow.Create(FlowRunner.Create(definition, context));
+
+flow.Pause();
+var exit = await flow.Run();      // exit.State == ExitState.Paused, no node ran
+
+flow.Resume();
+exit = await flow.Run();          // starts from flow.CurrentNodeKey
+```
+
+### FlowRunner
+
+Executes the nodes of a definition with a shared context.
+
+```csharp
+public sealed class FlowRunner : FlowRunnerBase
+{
+    public static IFlowRunner Create(IFlowDefinition definition, Context context,
+        IEventBus? eventBus = null, ILogger? logger = null);
+    public static IFlowRunner Create(IFlowDefinition definition, Context context,
+        CommonNamedKey startNodeKey, IEventBus? eventBus = null, ILogger? logger = null);
+}
+```
+
+#### Methods
+
+- **Create(definition, context, eventBus, logger)**: Starts at the definition's initial node.
+- **Create(definition, context, startNodeKey, eventBus, logger)**: Starts at `startNodeKey`. Use it to restore an instance at its pending node. Pass `null` arguments by name, because a literal `null` as the third argument is ambiguous.
+
+Custom runners derive from `FlowRunnerBase` and check the protected `IsPauseRequested` property before each node.
+
 ### NodeAsync
 
 Base class for asynchronous workflow nodes.

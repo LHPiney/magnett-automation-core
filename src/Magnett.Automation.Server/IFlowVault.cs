@@ -6,6 +6,7 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
+using Magnett.Automation.Server.Snapshots;
 
 namespace Magnett.Automation.Server;
 
@@ -47,21 +48,26 @@ public interface IFlowVault
     Task<Result<IEnumerable<IFlow>>> GetRunningInstancesAsync(CancellationToken ct);
     
     /// <summary>
-    /// Saves the current state of a workflow instance.
-    /// Enables persistence and recovery of workflow execution state.
+    /// Stores the flow and moves its stored state to <paramref name="state"/>.
+    /// The transition from the stored state is validated by the state machine. Saving the
+    /// stored state again stores the flow and succeeds. A transition that is not allowed,
+    /// or a failed storage write, returns a failure and leaves the stored state unchanged.
     /// </summary>
-    Task<Result> SaveInstanceAsync(IFlow flow, CancellationToken ct);
+    /// <remarks>
+    /// Breaking change in Core 2.0.0 / Server 1.0.0. Migration: pass the target
+    /// <see cref="FlowState"/> explicitly. The previous overload took only the flow.
+    /// </remarks>
+    Task<Result> SaveInstanceAsync(IFlow flow, FlowState state, CancellationToken ct);
     
     /// <summary>
-    /// Pauses a running workflow instance.
-    /// The instance state is saved and can be resumed later.
+    /// Rebuilds a workflow instance from a snapshot and stores the snapshot state, so that
+    /// later <see cref="SaveInstanceAsync"/> calls validate from it. The restored flow keeps
+    /// the snapshot id and context, and starts at the snapshot's current node.
+    /// Fails when the snapshot state is <c>Completed</c> or <c>Failed</c>, when the snapshot
+    /// has no current node, or when that node is not in the definition version it refers to.
     /// </summary>
-    Task<Result> PauseInstanceAsync(Guid id, CancellationToken ct);
-    
-    /// <summary>
-    /// Resumes a paused workflow instance.
-    /// The instance state is restored and execution continues.
-    /// </summary>
-    Task<Result> ResumeInstanceAsync(Guid id, CancellationToken ct);
+    /// <param name="snapshot">Snapshot to restore.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The restored flow, or a failure.</returns>
+    Task<Result<IFlow>> RestoreInstanceAsync(FlowSnapshot snapshot, CancellationToken ct);
 }
-

@@ -110,7 +110,16 @@ public class Machine : EventEmitterEntity, IMachine
 
     #endregion
 
-    public static async Task<IMachine> CreateAsync(IMachineDefinition definition, IEventBus? eventBus = null)
+    /// <summary>
+    /// Creates a new machine instance based on the provided definition and optional event bus.
+    /// The machine is initialized to its initial state as defined in the definition.
+    /// </summary>
+    /// <param name="definition">The machine definition.</param>
+    /// <param name="eventBus">Optional event bus used to publish machine events.</param>
+    /// <returns>The created machine.</returns>
+    /// <exception cref="ArgumentNullException"></exception>
+    /// <exception cref="InvalidMachineDefinitionException"></exception>
+    public async static Task<IMachine> CreateAsync(IMachineDefinition definition, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         
@@ -121,5 +130,31 @@ public class Machine : EventEmitterEntity, IMachine
         
         return await new Machine(definition, eventBus)
             .InitializeAsync();
+    }
+
+    /// <summary>
+    /// Creates a machine positioned in <paramref name="initialState"/> instead of the definition's
+    /// initial state. Unlike the overload without a state, it does not publish <see cref="OnMachineInit"/>,
+    /// because the machine is placed in an existing position rather than started for the first time.
+    /// </summary>
+    /// <param name="definition">Definition the machine runs. Must contain <paramref name="initialState"/>.</param>
+    /// <param name="initialState">Key of the state the machine starts in.</param>
+    /// <param name="eventBus">Optional bus used to publish machine events after creation.</param>
+    /// <returns>The machine, positioned in <paramref name="initialState"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="initialState"/> is null.</exception>
+    /// <exception cref="StateNotFoundException"><paramref name="initialState"/> is not a state of <paramref name="definition"/>.</exception>
+    public static Task<IMachine> CreateAsync(IMachineDefinition definition, CommonNamedKey initialState, IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(initialState);
+
+        if (!definition.HasState(initialState))
+        {
+            throw new StateNotFoundException(initialState.Name);
+        }
+
+        IMachine machine = new Machine(definition, eventBus) { State = definition.GetState(initialState) };
+
+        return Task.FromResult(machine);
     }
 }

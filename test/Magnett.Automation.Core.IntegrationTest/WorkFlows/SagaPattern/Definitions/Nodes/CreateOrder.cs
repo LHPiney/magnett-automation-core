@@ -20,7 +20,7 @@ public class CreateOrder(CommonNamedKey name, IEventBus eventBus) : NodeAsync(na
     private readonly ContextField<double> _amountField = ContextField<double>.WithName("Amount");
     private readonly ContextField<string> _descriptionField = ContextField<string>.WithName("Description");
 
-    protected override async Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
+    protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
