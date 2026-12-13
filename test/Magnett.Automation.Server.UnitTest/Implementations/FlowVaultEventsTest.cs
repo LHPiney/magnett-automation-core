@@ -423,6 +423,8 @@ public class FlowVaultEventsTest
         var failed = harness.Vault.LocalEvents.OfType<FlowInstanceSaveFailedEvent>().Single();
         Assert.Equal(created.Flow.Id, failed.FlowId);
         Assert.DoesNotContain(harness.Vault.LocalEvents.Skip(eventsBefore), e => e is FlowInstancePausedEvent or FlowInstanceStateChangedEvent);
+        // Only the hook's own save sent a success event; the failing save sent none.
+        Assert.Single(harness.Vault.LocalEvents.Skip(eventsBefore), e => e is FlowInstanceSavedEvent);
         Assert.DoesNotContain(harness.PublishedEvents(), IsMachineEvent);
         Assert.Equal(FlowState.Running, (await harness.StoredAsync(created.Flow.Id)).State);
     }
@@ -463,9 +465,19 @@ public class FlowVaultEventsTest
     {
         var harness = new VaultHarness();
         var created = await harness.CreateAsync();
+        var machineEventsAtWrite = -1;
+        var stateEventsAtWrite = -1;
+        harness.Repository.AfterUpdate = () =>
+        {
+            machineEventsAtWrite = harness.PublishedEvents().Count(IsMachineEvent);
+            stateEventsAtWrite = harness.Vault.LocalEvents.Count(e => e is FlowInstanceStateChangedEvent);
+        };
+        var machineEventsBefore = harness.PublishedEvents().Count(IsMachineEvent);
 
         await harness.Vault.SaveInstanceAsync(created, FlowState.Paused, CancellationToken.None);
 
+        Assert.Equal(machineEventsBefore, machineEventsAtWrite);
+        Assert.Equal(0, stateEventsAtWrite);
         Assert.Contains(harness.PublishedEvents(), e => e is OnMachineChangeState);
         Assert.Contains(harness.Vault.LocalEvents, e => e is FlowInstancePausedEvent);
         Assert.Contains(harness.Vault.LocalEvents, e => e is FlowInstanceStateChangedEvent);

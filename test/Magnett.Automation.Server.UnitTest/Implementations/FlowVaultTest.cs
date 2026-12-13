@@ -411,6 +411,8 @@ public class FlowVaultTest
         _harness.Time.Advance(TimeSpan.FromMinutes(5));
         var updated = _harness.Time.Now.UtcDateTime;
         await _harness.SavedAsync(instance, FlowState.Completed);
+        var savedSummary = Assert.Single(VaultHarness.Success(
+            await Vault.ListInstancesAsync(FlowState.Completed, new FlowInstancePageRequest(10), CancellationToken.None)).Summaries);
         _harness.Time.Advance(TimeSpan.FromMinutes(5));
         var purged = _harness.Time.Now.UtcDateTime;
 
@@ -424,6 +426,7 @@ public class FlowVaultTest
         Assert.Equal(created, summary.CreatedAt);
         Assert.Equal(purged, summary.UpdatedAt);
         Assert.Equal(purged, summary.PurgedAt);
+        Assert.Equal(updated, savedSummary.UpdatedAt);
         Assert.NotEqual(updated, summary.UpdatedAt);
     }
 

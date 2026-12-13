@@ -1,11 +1,9 @@
 using System;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Server;
 using Magnett.Automation.Server.Events;
-using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Snapshots;
 using Magnett.Automation.Server.UnitTest.Fakes;
 using Xunit;
@@ -115,6 +113,23 @@ public class FlowVaultEncryptionTest
         var copy = (byte[]?)payload?.Clone();
         copy![^1] ^= 0x01; // The payload of a stored instance is never null and never empty.
         return copy;
+    }
+
+    [Fact]
+    public async Task GetInstanceAsync_WhenKeyMaterialArrayChangesAfterCreation_StillDecryptsBecauseMaterialWasCopied()
+    {
+        // Arrange
+        var material = new byte[32];
+        Array.Fill(material, (byte)0x33);
+        _harness.Keys.Replace(new SnapshotKey(FixedKeyProvider.KeyA, material));
+        var created = await _harness.CreateAsync("Ana");
+        Array.Clear(material);
+
+        // Act
+        var result = await _harness.Vault.GetInstanceAsync(created.Flow.Id, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]

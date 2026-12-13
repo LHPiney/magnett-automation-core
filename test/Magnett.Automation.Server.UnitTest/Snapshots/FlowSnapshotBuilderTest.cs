@@ -8,6 +8,7 @@ using Magnett.Automation.Core.Events;
 using Magnett.Automation.Server;
 using Magnett.Automation.Server.Builders;
 using Magnett.Automation.Server.Snapshots;
+using Magnett.Automation.Server.UnitTest.Fakes;
 using Moq;
 using Xunit;
 
@@ -35,11 +36,6 @@ public class FlowSnapshotBuilderTest
             3);
     }
 
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
-
     [Fact]
     public void Build_WhenTimeProviderGiven_UsesItForGeneratedAt()
     {
@@ -54,7 +50,7 @@ public class FlowSnapshotBuilderTest
             null,
             "order-approval",
             3,
-            new FixedClock(now));
+            new FixedTimeProvider(now));
 
         // Assert
         Assert.True(result.IsSuccess);

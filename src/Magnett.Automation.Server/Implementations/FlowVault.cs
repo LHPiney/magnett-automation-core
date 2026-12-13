@@ -290,32 +290,20 @@ public class FlowVault : EventEmitterEntity, IFlowVault
         }
 
         var stored = storedResult.Value;
-        if (stored.PurgedAt is not null)
+        var rejection = await CheckSavePreconditionsAsync(instance, state, stored, ct);
+        if (rejection is not null)
         {
-            return await FailSaveAsync(
-                flow.Id, $"Flow instance '{flow.Id}' is purged and cannot be saved", null, ct);
-        }
-
-        if (stored.Revision != instance.Revision)
-        {
-            var message = $"Flow instance '{flow.Id}' is at revision {stored.Revision}, not {instance.Revision}";
-            return await FailSaveAsync(flow.Id, message, new FlowInstanceConflictException(flow.Id, message), ct);
+            return rejection;
         }
 
         var stateChanges = state != stored.State;
-        string action = string.Empty;
-        if (stateChanges && !FlowStateTransitions.TryGetAction(stored.State, state, out action))
+        var action = string.Empty;
+        if (stateChanges)
         {
-            return await FailSaveAsync(
-                flow.Id, $"Transition from {stored.State.Name} to {state.Name} is not allowed", null, ct);
+            FlowStateTransitions.TryGetAction(stored.State, state, out action);
         }
 
         var isFinished = state == FlowState.Completed || state == FlowState.Failed;
-        if (!isFinished && flow.CurrentNodeKey is null)
-        {
-            return await FailSaveAsync(
-                flow.Id, $"Flow instance '{flow.Id}' has no current node and cannot be saved as {state.Name}", null, ct);
-        }
 
         var snapshotResult = FlowSnapshotBuilder.Build(
             flow.Id,
@@ -374,6 +362,41 @@ public class FlowVault : EventEmitterEntity, IFlowVault
         _logger.LogDebug("Saved workflow instance {FlowId} in state {State}", flow.Id, state.Name);
 
         return Result<FlowInstance>.Success(instance with { Revision = newRevision });
+    }
+
+    private async Task<Result<FlowInstance>?> CheckSavePreconditionsAsync(
+        FlowInstance instance,
+        FlowState state,
+        FlowInstanceRecord stored,
+        CancellationToken ct)
+    {
+        var flow = instance.Flow;
+        if (stored.PurgedAt is not null)
+        {
+            return await FailSaveAsync(
+                flow.Id, $"Flow instance '{flow.Id}' is purged and cannot be saved", null, ct);
+        }
+
+        if (stored.Revision != instance.Revision)
+        {
+            var message = $"Flow instance '{flow.Id}' is at revision {stored.Revision}, not {instance.Revision}";
+            return await FailSaveAsync(flow.Id, message, new FlowInstanceConflictException(flow.Id, message), ct);
+        }
+
+        if (state != stored.State && !FlowStateTransitions.TryGetAction(stored.State, state, out _))
+        {
+            return await FailSaveAsync(
+                flow.Id, $"Transition from {stored.State.Name} to {state.Name} is not allowed", null, ct);
+        }
+
+        var isFinished = state == FlowState.Completed || state == FlowState.Failed;
+        if (!isFinished && flow.CurrentNodeKey is null)
+        {
+            return await FailSaveAsync(
+                flow.Id, $"Flow instance '{flow.Id}' has no current node and cannot be saved as {state.Name}", null, ct);
+        }
+
+        return null;
     }
 
     /// <inheritdoc />

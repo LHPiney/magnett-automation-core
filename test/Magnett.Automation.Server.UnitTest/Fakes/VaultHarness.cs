@@ -13,7 +13,6 @@ using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Repositories.Implementations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Xunit;
 
 namespace Magnett.Automation.Server.UnitTest.Fakes;
 

@@ -27,6 +27,9 @@ public sealed class ObservedFlowInstanceRepository(IFlowInstanceRepository inner
     /// <summary>Runs at the start of <see cref="UpdateAsync"/>, after the vault has read the record.</summary>
     public Func<Task>? BeforeUpdate { get; set; }
 
+    /// <summary>Runs at the end of <see cref="UpdateAsync"/>, once the write has completed.</summary>
+    public Action? AfterUpdate { get; set; }
+
     public string? GetFailure { get; set; }
 
     public string? AddFailure { get; set; }
@@ -70,9 +73,11 @@ public sealed class ObservedFlowInstanceRepository(IFlowInstanceRepository inner
             await BeforeUpdate();
         }
 
-        return UpdateFailure is null
+        var result = UpdateFailure is null
             ? await inner.UpdateAsync(record, expectedRevision, transition, ct)
             : Result.Failure(UpdateFailure);
+        AfterUpdate?.Invoke();
+        return result;
     }
 
     public Task<Result> PurgeAsync(Guid id, long expectedRevision, DateTime purgedAt, CancellationToken ct)

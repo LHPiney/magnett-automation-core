@@ -28,6 +28,8 @@ public sealed class FixedKeyProvider : IKeyProvider
 
     public void ReplaceMaterial(string keyId, byte fill) => _keys[keyId] = new SnapshotKey(keyId, Material(fill));
 
+    public void Replace(SnapshotKey key) => _keys[key.KeyId] = key;
+
     public Task<Result<SnapshotKey>> GetCurrentKeyAsync(CancellationToken ct) => GetKeyAsync(CurrentKeyId, ct);
 
     public Task<Result<SnapshotKey>> GetKeyAsync(string keyId, CancellationToken ct)
