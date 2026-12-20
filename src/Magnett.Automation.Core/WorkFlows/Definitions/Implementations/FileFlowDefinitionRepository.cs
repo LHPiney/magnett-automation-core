@@ -132,7 +132,7 @@ public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
         }
 
         var model  = FlowDefinitionModelMapper.ToModel(coreDefinition);
-        var failed = RejectCollidingNodeKeys(model, key, version) ?? Validate(model, key, version);
+        var failed = RejectCollidingKeys(model, key, version) ?? Validate(model, key, version);
         if (failed != null)
         {
             return failed;
@@ -163,18 +163,24 @@ public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
         }
     }
 
-    // A scoped key is written as scope.name, so ("start", scope "a") and "a.start" would become one node.
-    private static Result? RejectCollidingNodeKeys(FlowDefinitionModel model, string key, int version)
+    // A scoped key is written as scope.name, so distinct nodes or links can end up with the same stored key.
+    private static Result? RejectCollidingKeys(FlowDefinitionModel model, string key, int version)
     {
         var duplicate = model.Nodes
-            .GroupBy(n => n.Key, StringComparer.Ordinal)
-            .FirstOrDefault(g => g.Count() > 1);
+                            .GroupBy(n => n.Key, StringComparer.Ordinal)
+                            .FirstOrDefault(g => g.Count() > 1)?.Key is { } node
+            ? $"node key '{node}'"
+            : model.Links
+                .GroupBy(l => $"{l.FromNodeKey}.{l.Code}", StringComparer.Ordinal)
+                .FirstOrDefault(g => g.Count() > 1)?.Key is { } link
+                ? $"link key '{link}'"
+                : null;
         if (duplicate == null)
         {
             return null;
         }
 
-        var message = $"Flow definition '{key}' version {version} is not valid: node key '{duplicate.Key}' is used by more than one node once scopes are written as prefixes.";
+        var message = $"Flow definition '{key}' version {version} is not valid: {duplicate} is used more than once once scopes are written as prefixes.";
         return Result.Failure(message, new InvalidFlowDefinitionSchemaException(message));
     }
 
