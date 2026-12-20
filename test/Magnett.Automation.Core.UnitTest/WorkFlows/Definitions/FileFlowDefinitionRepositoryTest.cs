@@ -1,10 +1,18 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.UnitTest.WorkFlows.Fakes;
 using Magnett.Automation.Core.WorkFlows.Definitions;
+using Magnett.Automation.Core.WorkFlows.Definitions.Collections;
 using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
+using Magnett.Automation.Core.WorkFlows.Definitions.Serialization.Models;
+using Magnett.Automation.Core.WorkFlows.Definitions.Validation;
+using Moq;
 using Xunit;
 
 namespace Magnett.Automation.Core.UnitTest.WorkFlows.Definitions;
@@ -24,6 +32,41 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
         {
             Directory.Delete(_directory, recursive: true);
         }
+    }
+
+    public class NestedNode
+    {
+    }
+
+    private string KeyFolder(string key)
+    {
+        return Path.Combine(_directory, key);
+    }
+
+    private static string[] FileNames(string folder)
+    {
+        return Directory.GetFileSystemEntries(folder)
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static IFlowDefinition BuildMixed()
+    {
+        // Added out of order on purpose: the file must come out sorted.
+        var nodes = NodeDefinitionList.Create();
+        nodes.Add("zeta", NodeDefinition.Create<NodeFake>("zeta"));
+        nodes.Add("alpha", NodeDefinition.Create<NestedNode>("alpha"));
+        nodes.Add("Mid", NodeDefinition.Create<NodeFake>("Mid"));
+
+        var links = NodeLinkList.Create();
+        var zetaLink = NodeLink.Create("zeta", "alpha", "ok");
+        var alphaLink = NodeLink.Create("alpha", "Mid", "ok");
+        links.Add(zetaLink.Key, zetaLink);
+        links.Add(alphaLink.Key, alphaLink);
+
+        return FlowDefinition.Create("order", 3, "alpha", nodes, links);
     }
 
     private static string ValidJson(string key, int version)
@@ -178,6 +221,204 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, Assert.IsAssignableFrom<IFlowDefinition>(result.Value).Version);
+    }
+
+    #endregion
+
+    #region AddAsync
+
+    [Fact]
+    public async Task AddAsync_ThenGetAsync_RoundTripsNodesLinksAndNestedTypes()
+    {
+        var repository = CreateRepository();
+
+        var added = await repository.AddAsync(BuildMixed());
+        var result = await repository.GetAsync("order", 3);
+
+        Assert.True(added.IsSuccess);
+        var stored = Assert.IsAssignableFrom<IFlowDefinition>(result.Value);
+        Assert.Equal("order", stored.Key.Name);
+        Assert.Equal(3, stored.Version);
+        Assert.Equal("alpha", stored.InitialNode.Name);
+        Assert.Equal(typeof(NodeFake), stored.GetNode("zeta").NodeType);
+        Assert.Equal(typeof(NestedNode), stored.GetNode("alpha").NodeType);
+        Assert.True(stored.HasNode("Mid"));
+        Assert.True(stored.HasLink("zeta", "ok"));
+        Assert.True(stored.HasLink("alpha", "ok"));
+    }
+
+    [Fact]
+    public async Task AddAsync_WritesModelWithNodesAndLinksSortedByKey()
+    {
+        var repository = CreateRepository();
+
+        await repository.AddAsync(BuildMixed());
+
+        var json = await File.ReadAllTextAsync(Path.Combine(KeyFolder("order"), "3.json"));
+        var model = JsonSerializer.Deserialize<FlowDefinitionModel>(
+            json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        model = Assert.IsType<FlowDefinitionModel>(model);
+        Assert.Equal(new[] { "Mid", "alpha", "zeta" }, model.Nodes.Select(n => n.Key));
+        Assert.Equal(new[] { "alpha", "zeta" }, model.Links.Select(l => l.FromNodeKey));
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenVersionExists_KeyFolderHoldsOnlyFirstFileAndNoTemp()
+    {
+        var repository = CreateRepository();
+        await repository.AddAsync(Build("order", 1, "first"));
+        var firstContent = await File.ReadAllTextAsync(Path.Combine(KeyFolder("order"), "1.json"));
+
+        var result = await repository.AddAsync(Build("order", 1, "second"));
+
+        Assert.IsType<DefinitionAlreadyExistsException>(result.Exception);
+        Assert.Equal(new[] { "1.json" }, FileNames(KeyFolder("order")));
+        Assert.Equal(firstContent, await File.ReadAllTextAsync(Path.Combine(KeyFolder("order"), "1.json")));
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenConcurrentAdds_FolderHoldsOnlyWinnerFileAndNoTemp()
+    {
+        const int callers = 16;
+        var repository = CreateRepository();
+        using var barrier = new Barrier(callers);
+
+        var tasks = Enumerable.Range(0, callers)
+            .Select(i =>
+            {
+                var definition = Build("order", 1, $"start-{i}");
+
+                // Dedicated threads: the barrier needs every caller running at the same time.
+                return Task.Factory.StartNew(
+                    () =>
+                    {
+                        barrier.SignalAndWait();
+                        return (Index: i, Result: repository.AddAsync(definition).GetAwaiter().GetResult());
+                    },
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default);
+            })
+            .ToArray();
+
+        var results = await Task.WhenAll(tasks);
+
+        var winner = Assert.Single(results, r => r.Result.IsSuccess);
+        Assert.Equal(new[] { "1.json" }, FileNames(KeyFolder("order")));
+        var stored = await repository.GetAsync("order", 1);
+        var storedDefinition = Assert.IsAssignableFrom<IFlowDefinition>(stored.Value);
+        Assert.Equal($"start-{winner.Index}", storedDefinition.InitialNode.Name);
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenKeyIsUnsafe_CreatesNoFolderOrFile()
+    {
+        var repository = CreateRepository();
+
+        var result = await repository.AddAsync(Build("a/b", 1));
+
+        Assert.IsAssignableFrom<ArgumentException>(result.Exception);
+        Assert.False(Directory.Exists(_directory));
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenDirectoryMissing_CreatesItAndStores()
+    {
+        var repository = CreateRepository();
+        Assert.False(Directory.Exists(_directory));
+
+        var result = await repository.AddAsync(Build("Order", 1));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(File.Exists(Path.Combine(KeyFolder("order"), "1.json")));
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenDefinitionFailsValidation_FailsWithInvalidSchemaAndCreatesNoFolder()
+    {
+        var inner = new InvalidOperationException("rejected");
+        var validator = new Mock<IFlowDefinitionValidator>();
+        validator.Setup(v => v.Validate(It.IsAny<FlowDefinitionModel>())).Returns(Result.Failure("rejected", inner));
+        var repository = new FileFlowDefinitionRepository(_directory, validator.Object);
+
+        var result = await repository.AddAsync(Build("order", 1));
+
+        var exception = Assert.IsType<InvalidFlowDefinitionSchemaException>(result.Exception);
+        Assert.Same(inner, exception.InnerException);
+        Assert.Contains("order", result.ErrorMessage);
+        Assert.False(Directory.Exists(_directory));
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenDefinitionIsNotCore_FailsWithNotSupportedException()
+    {
+        var repository = CreateRepository();
+        var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(d => d.Key).Returns("mock-flow");
+        definition.SetupGet(d => d.Version).Returns(1);
+
+        var result = await repository.AddAsync(definition.Object);
+
+        Assert.IsType<NotSupportedException>(result.Exception);
+        Assert.Contains("Core", result.ErrorMessage);
+        Assert.False(Directory.Exists(_directory));
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenTokenAlreadyCancelled_CreatesNoFolderOrFile()
+    {
+        var repository = CreateRepository();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => repository.AddAsync(Build("order", 1), cts.Token));
+
+        Assert.False(Directory.Exists(_directory));
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenKeyFolderIsAFile_FailsWithIOException()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "order"), "not a folder");
+        var repository = CreateRepository();
+
+        var result = await repository.AddAsync(Build("order", 1));
+
+        Assert.True(result.IsFailure);
+        Assert.IsAssignableFrom<IOException>(result.Exception);
+        Assert.IsNotType<DefinitionAlreadyExistsException>(result.Exception);
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenVersionPathIsADirectory_FailsWithIOFailureAndLeavesNoTemp()
+    {
+        Directory.CreateDirectory(Path.Combine(KeyFolder("order"), "1.json"));
+        var repository = CreateRepository();
+
+        var result = await repository.AddAsync(Build("order", 1));
+
+        Assert.True(result.IsFailure);
+        Assert.True(result.Exception is IOException or UnauthorizedAccessException);
+        Assert.IsNotType<DefinitionAlreadyExistsException>(result.Exception);
+        Assert.Equal(new[] { "1.json" }, FileNames(KeyFolder("order")));
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenLockFileExists_FailsWithIOExceptionAndLeavesNoVersionFileOrTemp()
+    {
+        // AC-025: a stale lock left by a crash.
+        var lockPath = WriteFile("order", ".1.lock", string.Empty);
+        var repository = CreateRepository();
+
+        var result = await repository.AddAsync(Build("order", 1));
+
+        Assert.True(result.IsFailure);
+        Assert.IsAssignableFrom<IOException>(result.Exception);
+        Assert.Contains(lockPath, result.ErrorMessage ?? string.Empty);
+        Assert.Contains("order", result.ErrorMessage ?? string.Empty);
+        Assert.Equal(new[] { ".1.lock" }, FileNames(KeyFolder("order")));
     }
 
     #endregion

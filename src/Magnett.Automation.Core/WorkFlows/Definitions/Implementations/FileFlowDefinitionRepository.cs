@@ -25,6 +25,11 @@ namespace Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
 /// </remarks>
 public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
 {
+    private static readonly SemaphoreSlim[] Stripes = Enumerable
+        .Range(0, 32)
+        .Select(_ => new SemaphoreSlim(1, 1))
+        .ToArray();
+
     private readonly string                  _directory;
     private readonly IFlowDefinitionValidator _validator;
     private readonly IFlowDefinitionLoader    _loader = new JsonFlowDefinitionLoader();
@@ -92,11 +97,198 @@ public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
     }
 
     /// <inheritdoc/>
-    public Task<Result> AddAsync(
+    /// <remarks>
+    /// Only Core definitions are accepted: another <see cref="IFlowDefinition"/> fails with
+    /// <see cref="NotSupportedException"/>. A definition that fails the validator fails with
+    /// <see cref="InvalidFlowDefinitionSchemaException"/>. A lock file <c>.&lt;version&gt;.lock</c> makes
+    /// the add exclusive across threads and processes sharing a local folder; a lock left by a crash
+    /// blocks only that version and is never removed by the repository.
+    /// </remarks>
+    public async Task<Result> AddAsync(
         IFlowDefinition   definition,
         CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(definition);
+        ct.ThrowIfCancellationRequested();
+
+        var key     = definition.Key.Name;
+        var version = definition.Version;
+
+        var invalid = FlowDefinitionKeyRule.Validate(key, version);
+        if (invalid != null)
+        {
+            return Result.Failure(invalid.Message, invalid);
+        }
+
+        if (definition is not FlowDefinition coreDefinition)
+        {
+            var notSupported = new NotSupportedException(
+                $"Flow definition '{key}' version {version} cannot be stored: only Core definitions can be stored by the file repository.");
+            return Result.Failure(notSupported.Message, notSupported);
+        }
+
+        var model  = FlowDefinitionModelMapper.ToModel(coreDefinition);
+        var failed = Validate(model, key, version);
+        if (failed != null)
+        {
+            return failed;
+        }
+
+        var keyFolder = KeyFolder(key);
+        var tempPath  = Path.Combine(keyFolder, $".{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            Directory.CreateDirectory(keyFolder);
+
+            var written = await WriteTempAsync(model, tempPath, key, version, ct);
+            if (written.IsFailure)
+            {
+                return written;
+            }
+
+            return await PublishAsync(tempPath, keyFolder, key, version, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return IoFailure(key, version, ex);
+        }
+        finally
+        {
+            TryDelete(tempPath);
+        }
+    }
+
+    private Result? Validate(FlowDefinitionModel model, string key, int version)
+    {
+        Result validated;
+        try
+        {
+            validated = _validator.Validate(model);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            validated = Result.Failure(ex.Message, ex);
+        }
+
+        if (validated.IsSuccess)
+        {
+            return null;
+        }
+
+        var message = $"Flow definition '{key}' version {version} is not valid: {validated.ErrorMessage}";
+        var exception = validated.Exception == null
+            ? new InvalidFlowDefinitionSchemaException(message)
+            : new InvalidFlowDefinitionSchemaException(message, validated.Exception);
+
+        return Result.Failure(message, exception);
+    }
+
+    private async Task<Result> WriteTempAsync(FlowDefinitionModel model, string tempPath, string key, int version, CancellationToken ct)
+    {
+        await using var stream = new FileStream(
+            tempPath,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            4096,
+            useAsync: true);
+
+        var saved = await _loader.SaveDocumentAsync(model, stream, ct);
+        ct.ThrowIfCancellationRequested();
+
+        if (saved.IsFailure)
+        {
+            var message = $"Flow definition '{key}' version {version} could not be written: {saved.ErrorMessage}";
+            var exception = saved.Exception == null
+                ? new IOException(message)
+                : new IOException(message, saved.Exception);
+
+            return Result.Failure(message, exception);
+        }
+
+        await stream.FlushAsync(ct);
+        stream.Flush(flushToDisk: true);
+
+        return Result.Success();
+    }
+
+    private async Task<Result> PublishAsync(string tempPath, string keyFolder, string key, int version, CancellationToken ct)
+    {
+        var finalPath = VersionPath(keyFolder, version);
+        var stripe    = Stripes[(StringComparer.OrdinalIgnoreCase.GetHashCode(finalPath) & int.MaxValue) % Stripes.Length];
+
+        await stripe.WaitAsync(ct);
+        try
+        {
+            var lockPath = Path.Combine(keyFolder, $".{version.ToString(CultureInfo.InvariantCulture)}.lock");
+
+            FileStream lockStream;
+            try
+            {
+                lockStream = new FileStream(
+                    lockPath,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None,
+                    1,
+                    FileOptions.DeleteOnClose);
+            }
+            catch (IOException ex) when (File.Exists(lockPath))
+            {
+                var message = $"Flow definition '{key}' version {version} cannot be added: the lock file '{lockPath}' exists. " +
+                              "Another process is adding that version, or a crash left the lock.";
+                return Result.Failure(message, new IOException(message, ex));
+            }
+
+            using (lockStream)
+            {
+                if (File.Exists(finalPath))
+                {
+                    return AlreadyExists(key, version);
+                }
+
+                try
+                {
+                    File.Move(tempPath, finalPath, overwrite: false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return File.Exists(finalPath)
+                        ? AlreadyExists(key, version)
+                        : IoFailure(key, version, ex);
+                }
+
+                return Result.Success();
+            }
+        }
+        finally
+        {
+            stripe.Release();
+        }
+    }
+
+    private static Result AlreadyExists(string key, int version)
+    {
+        var exception = new DefinitionAlreadyExistsException(key, version);
+        return Result.Failure(exception.Message, exception);
+    }
+
+    private static Result IoFailure(string key, int version, Exception ex)
+    {
+        return Result.Failure($"Flow definition '{key}' version {version} could not be added: {ex.Message}", ex);
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception)
+        {
+            // Best effort: a failed cleanup must never replace the original failure.
+        }
     }
 
     private async Task<Result<IFlowDefinition>> ReadAsync(Stream stream, string key, int version, CancellationToken ct)
