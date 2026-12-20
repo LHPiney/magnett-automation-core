@@ -44,3 +44,4 @@ v.2.0.0 (Unreleased)
 - Breaking: FlowRunner.Create has a new overload that takes a start node key, and Machine.CreateAsync has a new overload that takes an initial state. A literal null as the second argument becomes ambiguous; name the parameter.
 - Breaking: FlowRunner.Start checks a pending pause request before each node. Its signature is unchanged; the behaviour changes only when a pause is pending.
 - Added: Flow.Create(Guid id, IFlowRunner runner) keeps the id it is given.
+- Added: IFlowDefinitionRepository, InMemoryFlowDefinitionRepository, FileFlowDefinitionRepository, DefinitionNotFoundException, DefinitionAlreadyExistsException, and FlowDefinitionBuilder.Create(key, version) to build a definition with a chosen key and version.
