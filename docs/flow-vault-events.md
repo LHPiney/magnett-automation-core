@@ -249,7 +249,7 @@ public record FlowInstanceRetrievedEvent(
 
 ## Operations and Events
 
-Only the operations listed here send instance events. `GetSnapshotAsync`, `ListInstancesAsync` and `PurgeInstanceAsync` send no event; a purge event is decided in spec 003.6. `GetRunningInstancesAsync` was replaced by `ListInstancesAsync`.
+Only the operations listed here send instance events. `GetSnapshotAsync`, `ListInstancesAsync`, `GetInstanceHistoryAsync` and `PurgeInstanceAsync` send no event; a purge event is decided in spec 003.6. `GetRunningInstancesAsync` was replaced by `ListInstancesAsync`.
 
 | Operation | Returns | Event on success | Event on failure |
 |-----------|---------|------------------|------------------|
@@ -259,6 +259,7 @@ Only the operations listed here send instance events. `GetSnapshotAsync`, `ListI
 | `RestoreInstanceAsync` | `FlowInstance` (revision 1) | None | `FlowInstanceSaveFailedEvent` when encryption or storage fails; none for other failures |
 | `GetSnapshotAsync` | `FlowSnapshot` | None | None |
 | `ListInstancesAsync` | `FlowInstancePage` | None | None |
+| `GetInstanceHistoryAsync` | `FlowInstanceHistoryPage` | None | None |
 | `PurgeInstanceAsync` | `Result` | None | None |
 
 ---
@@ -298,6 +299,41 @@ await EmitEventAsync(
 
 return Result<FlowInstance>.Success(new FlowInstance(flow, FirstRevision));
 ```
+
+---
+
+## Reading the Instance History
+
+`GetInstanceHistoryAsync` returns the state history of an instance one page at a time. The method below reads the whole history in pages of 100 and follows `NextCursor` until it is null:
+
+```csharp
+public async Task<Result<List<FlowInstanceHistoryEntry>>> ReadHistoryAsync(Guid instanceId, CancellationToken ct)
+{
+    var entries = new List<FlowInstanceHistoryEntry>();
+    string? cursor = null;
+
+    do
+    {
+        var result = await _vault.GetInstanceHistoryAsync(instanceId, new FlowInstancePageRequest(100, cursor), ct);
+        if (result.IsFailure)
+        {
+            return Result<List<FlowInstanceHistoryEntry>>.Failure(result.ErrorMessage ?? "Failed to read the history");
+        }
+
+        entries.AddRange(result.Value.Entries);
+        cursor = result.Value.NextCursor;
+    }
+    while (cursor is not null);
+
+    return Result<List<FlowInstanceHistoryEntry>>.Success(entries);
+}
+```
+
+- Entries come in ascending revision order, within a page and across pages.
+- The history of a purged instance stays readable.
+- Saving the stored state again, or a purge, adds no entry to the history.
+- An invalid cursor or an unknown id returns a failed `Result`; nothing is thrown. For an invalid cursor, the `Result` carries an `ArgumentException` in its `Exception` property.
+- The cursor is opaque: pass it back as received and do not parse or build it.
 
 ---
 

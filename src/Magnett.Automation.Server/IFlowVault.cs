@@ -88,8 +88,8 @@ public interface IFlowVault
     /// Gets the state history of an instance, page by page, in revision order. It works for an instance in
     /// any state, purged or not, and never opens its snapshot, so a purged or unreadable snapshot does not
     /// affect it. Fails, without an exception, when the instance is not stored, which takes precedence over
-    /// the cursor, and fails with an <see cref="ArgumentException"/> when the cursor was not produced for this
-    /// instance. It sends no event.
+    /// the cursor, and fails, with an <see cref="ArgumentException"/> carried by the result and not thrown, when
+    /// the cursor was not produced for this instance. It sends no event.
     /// </summary>
     /// <remarks>
     /// Breaking change for implementers of <see cref="IFlowVault"/>. Migration: implement the member.
