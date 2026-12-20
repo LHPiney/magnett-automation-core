@@ -132,7 +132,7 @@ public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
         }
 
         var model  = FlowDefinitionModelMapper.ToModel(coreDefinition);
-        var failed = Validate(model, key, version);
+        var failed = RejectCollidingNodeKeys(model, key, version) ?? Validate(model, key, version);
         if (failed != null)
         {
             return failed;
@@ -161,6 +161,21 @@ public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
         {
             TryDelete(tempPath);
         }
+    }
+
+    // A scoped key is written as scope.name, so ("start", scope "a") and "a.start" would become one node.
+    private static Result? RejectCollidingNodeKeys(FlowDefinitionModel model, string key, int version)
+    {
+        var duplicate = model.Nodes
+            .GroupBy(n => n.Key, StringComparer.Ordinal)
+            .FirstOrDefault(g => g.Count() > 1);
+        if (duplicate == null)
+        {
+            return null;
+        }
+
+        var message = $"Flow definition '{key}' version {version} is not valid: node key '{duplicate.Key}' is used by more than one node once scopes are written as prefixes.";
+        return Result.Failure(message, new InvalidFlowDefinitionSchemaException(message));
     }
 
     private Result? Validate(FlowDefinitionModel model, string key, int version)

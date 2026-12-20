@@ -743,3 +743,6 @@ Not tested, with the reason:
   compares node references with ordinal equality, as the runtime does, instead of
   ignoring case; a file whose references differ from a node key only by case is
   now invalid. The validator has never been released, so no breaking entry.
+  A third Copilot finding: a scoped key (`start`, scope `a`) and the plain name
+  `a.start` would both be written as `a.start`, so `AddAsync` now fails with
+  `InvalidFlowDefinitionSchemaException` when two nodes share an encoded key.
