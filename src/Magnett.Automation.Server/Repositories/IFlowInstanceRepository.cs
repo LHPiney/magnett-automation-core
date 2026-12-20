@@ -93,7 +93,7 @@ public interface IFlowInstanceRepository
     /// transitions. Read the next page with the cursor of the previous one, until the cursor is null.
     /// </summary>
     /// <remarks>
-    /// Breaking change in 2.0.0: the method was <c>GetTransitionsAsync(Guid, CancellationToken)</c>, which
+    /// Breaking change in Server 1.0.0: the method was <c>GetTransitionsAsync(Guid, CancellationToken)</c>, which
     /// returned the whole list. Migration: pass <c>new FlowInstancePageRequest(500)</c> and follow
     /// <see cref="FlowInstanceTransitionPage.NextCursor"/> until it is null.
     /// </remarks>
