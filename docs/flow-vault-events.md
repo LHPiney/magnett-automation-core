@@ -332,7 +332,7 @@ public async Task<Result<List<FlowInstanceHistoryEntry>>> ReadHistoryAsync(Guid 
 - Entries come in ascending revision order, within a page and across pages.
 - The history of a purged instance stays readable.
 - Saving the stored state again, or a purge, adds no entry to the history.
-- An invalid cursor or an unknown id returns a failed `Result`; nothing is thrown. For an invalid cursor, the `Result` carries an `ArgumentException` in its `Exception` property.
+- An invalid cursor or an unknown id returns a failed `Result`; nothing is thrown. An unknown id carries a `FlowInstanceNotFoundException` in the `Exception` property of the `Result`, and it wins over an invalid cursor. An invalid cursor carries an `ArgumentException`.
 - The cursor is opaque: pass it back as received and do not parse or build it.
 
 ---

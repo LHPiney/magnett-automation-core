@@ -47,10 +47,10 @@ way to read them, so a SaaS back end cannot show the history of one instance
   of 003.3 DEC-6, and a cursor). The page holds the entries and an opaque
   cursor for the next page, or null on the last page. The repository pages the
   same way, so the vault never loads the whole history.
-- FR-002: reading the history fails, without an exception, when the instance is
-  not stored. It sends no event and changes nothing. At repository level the
-  failure is a `FlowInstanceNotFoundException` (003.3 FR-005, AC-024, read with
-  the paged signature). When the instance is not stored and the cursor is also
+- FR-002: reading the history fails, without throwing, when the instance is
+  not stored: the failed `Result` carries a `FlowInstanceNotFoundException`, at
+  vault and at repository level (003.3 FR-005, AC-024, read with the paged
+  signature). It sends no event and changes nothing. When the instance is not stored and the cursor is also
   invalid, not-found wins.
 - FR-003: the history holds one entry per state change and none for a save of
   the stored state, a purge or a failed or conflicting write (003.3 FR-015,
@@ -244,6 +244,10 @@ read through pages; none is weakened or removed.
   its cursors to the repository with a nonce. The in-memory read no longer
   buffers the whole remaining history under the lock (binary search, page-size
   copy). The empty-page case stays a design guarantee with no test.
+- 2026-12-20: wording of FR-002 and the XML docs of `GetInstanceHistoryAsync`
+  corrected after the PR 56 review: "without an exception" meant "not thrown";
+  the failed result carries a `FlowInstanceNotFoundException`. No behaviour or
+  test changes (AC-004 already asserts the type).
 
 ## Exceptions to the constitution
 - None
