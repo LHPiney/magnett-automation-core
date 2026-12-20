@@ -435,6 +435,32 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
     }
 
     [Fact]
+    public async Task AddAsync_WhenScopedLinkCollidesWithDottedLink_FailsWithInvalidSchemaAndCreatesNoFolder()
+    {
+        var scoped = CommonNamedKey.Create("start", "a");
+        var dotted = CommonNamedKey.Create("a");
+        var end = CommonNamedKey.Create("end");
+        var nodes = NodeDefinitionList.Create();
+        foreach (var node in new[] { scoped, dotted, end })
+        {
+            nodes.Add(node, NodeDefinition.Create<NodeFake>(node));
+        }
+
+        var links = NodeLinkList.Create();
+        var first = NodeLink.Create(scoped, end, "ok");
+        var second = NodeLink.Create(dotted, end, "start.ok");
+        links.Add(first.Key, first);
+        links.Add(second.Key, second);
+        var repository = CreateRepository();
+
+        var result = await repository.AddAsync(FlowDefinition.Create("order", 1, scoped, nodes, links));
+
+        Assert.IsType<InvalidFlowDefinitionSchemaException>(result.Exception);
+        Assert.Contains("a.start.ok", result.ErrorMessage);
+        Assert.False(Directory.Exists(_directory));
+    }
+
+    [Fact]
     public async Task AddAsync_WhenDefinitionIsNotCore_FailsWithNotSupportedException()
     {
         var repository = CreateRepository();

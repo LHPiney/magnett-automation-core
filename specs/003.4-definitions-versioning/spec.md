@@ -746,3 +746,7 @@ Not tested, with the reason:
   A third Copilot finding: a scoped key (`start`, scope `a`) and the plain name
   `a.start` would both be written as `a.start`, so `AddAsync` now fails with
   `InvalidFlowDefinitionSchemaException` when two nodes share an encoded key.
+- 2026-12-20: fourth Copilot finding, same cause for links: a link from a scoped
+  node and a link from a dotted default-scope node can share the stored key
+  `from.code`, so `AddAsync` now also fails with `InvalidFlowDefinitionSchemaException`
+  when two links share it.
