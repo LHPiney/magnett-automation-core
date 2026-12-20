@@ -153,8 +153,10 @@ read through pages; none is weakened or removed.
 - Saving the stored state again appends nothing (003.3 FR-015, AC-005).
 - Purge appends nothing and keeps the history (003.3 FR-014, AC-002).
 - Every stored instance has at least its creation entry, so an empty history
-  never occurs for a stored id. A cursor after the last revision is a success
-  with zero entries and a null cursor.
+  never occurs for a stored id. A cursor is issued only when a later entry
+  exists and entries are never deleted, so a cursor past the last revision
+  cannot be issued; the repository would answer it with zero entries and a null
+  cursor, but no test reaches it through the public contract.
 - Long-lived instances paused and resumed many times: paging bounds the read.
 
 ## Open questions
@@ -188,6 +190,9 @@ read through pages; none is weakened or removed.
   on existing tests and fakes. Page size limits stay 1 to 500. No new open
   questions: the cursor and failure details are design decisions of the spec.
 - 2026-12-20: approved by the maintainer.
+- 2026-12-20: edge case on an empty page reworded during T-002. It cannot be
+  reached with a cursor the repository issued, so it is a design guarantee and
+  not an acceptance criterion; no AC changes.
 
 ## Exceptions to the constitution
 - None
