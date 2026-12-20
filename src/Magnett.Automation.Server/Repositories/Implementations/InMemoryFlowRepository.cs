@@ -159,16 +159,22 @@ public class InMemoryFlowRepository : IFlowInstanceRepository
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<FlowInstanceTransition>>> GetTransitionsAsync(Guid id, CancellationToken ct)
+    public Task<Result<FlowInstanceTransitionPage>> GetTransitionsAsync(
+        Guid id,
+        FlowInstancePageRequest request,
+        CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         lock (_sync)
         {
             if (!_transitions.TryGetValue(id, out var transitions))
             {
-                return Task.FromResult(NotFound<IReadOnlyList<FlowInstanceTransition>>(id));
+                return Task.FromResult(NotFound<FlowInstanceTransitionPage>(id));
             }
 
-            return Task.FromResult(Result<IReadOnlyList<FlowInstanceTransition>>.Success(transitions.ToList()));
+            var page = new FlowInstanceTransitionPage(transitions.ToList(), null);
+            return Task.FromResult(Result<FlowInstanceTransitionPage>.Success(page));
         }
     }
 

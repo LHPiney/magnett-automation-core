@@ -92,10 +92,13 @@ public sealed class ObservedFlowInstanceRepository(IFlowInstanceRepository inner
         return inner.ListByStateAsync(state, request, ct);
     }
 
-    public Task<Result<IReadOnlyList<FlowInstanceTransition>>> GetTransitionsAsync(Guid id, CancellationToken ct)
+    public Task<Result<FlowInstanceTransitionPage>> GetTransitionsAsync(
+        Guid id,
+        FlowInstancePageRequest request,
+        CancellationToken ct)
     {
         Calls.Add(nameof(GetTransitionsAsync));
-        return inner.GetTransitionsAsync(id, ct);
+        return inner.GetTransitionsAsync(id, request, ct);
     }
 
     private void Observe(FlowInstanceRecord record)

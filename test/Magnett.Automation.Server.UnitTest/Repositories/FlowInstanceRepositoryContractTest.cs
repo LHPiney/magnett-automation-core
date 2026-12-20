@@ -81,8 +81,7 @@ public abstract class FlowInstanceRepositoryContractTest
 
     private async Task<IReadOnlyList<FlowInstanceTransition>> TransitionsOfAsync(Guid id)
     {
-        var result = await _repository.GetTransitionsAsync(id, CancellationToken.None);
-        return VaultHarness.Success(result);
+        return await VaultHarness.DrainTransitionsAsync(_repository, id);
     }
 
     // AddAsync
@@ -224,9 +223,9 @@ public abstract class FlowInstanceRepositoryContractTest
     [Fact]
     public async Task GetTransitionsAsync_WhenIdNotStored_FailsWithNotFound()
     {
-        var result = await _repository.GetTransitionsAsync(InstanceId, CancellationToken.None);
+        var result = await _repository.GetTransitionsAsync(InstanceId, new FlowInstancePageRequest(500), CancellationToken.None);
 
-        AssertFailure<FlowInstanceNotFoundException, IReadOnlyList<FlowInstanceTransition>>(result);
+        AssertFailure<FlowInstanceNotFoundException, FlowInstanceTransitionPage>(result);
     }
 
     // Payload copies

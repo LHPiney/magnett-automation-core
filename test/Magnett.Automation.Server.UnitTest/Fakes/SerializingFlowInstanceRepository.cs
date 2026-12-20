@@ -164,17 +164,22 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
         return Task.FromResult(Result<FlowInstancePage>.Success(new FlowInstancePage(summaries, next)));
     }
 
-    public Task<Result<IReadOnlyList<FlowInstanceTransition>>> GetTransitionsAsync(Guid id, CancellationToken ct)
+    public Task<Result<FlowInstanceTransitionPage>> GetTransitionsAsync(
+        Guid id,
+        FlowInstancePageRequest request,
+        CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         lock (_sync)
         {
             if (!_transitions.TryGetValue(KeyOf(id), out var rows))
             {
-                return Task.FromResult(NotFound<IReadOnlyList<FlowInstanceTransition>>(id));
+                return Task.FromResult(NotFound<FlowInstanceTransitionPage>(id));
             }
 
             IReadOnlyList<FlowInstanceTransition> transitions = rows.Select(TransitionFrom).ToList();
-            return Task.FromResult(Result<IReadOnlyList<FlowInstanceTransition>>.Success(transitions));
+            return Task.FromResult(Result<FlowInstanceTransitionPage>.Success(new FlowInstanceTransitionPage(transitions, null)));
         }
     }
 

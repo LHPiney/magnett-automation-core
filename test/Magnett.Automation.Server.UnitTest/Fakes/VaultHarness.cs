@@ -110,7 +110,31 @@ public sealed class VaultHarness
 
     public async Task<IReadOnlyList<FlowInstanceTransition>> TransitionsAsync(Guid id)
     {
-        return Success(await Store.GetTransitionsAsync(id, CancellationToken.None));
+        return await DrainTransitionsAsync(Store, id);
+    }
+
+    /// <summary>
+    /// Reads every page of the transitions of an instance, following the cursor until it is null.
+    /// </summary>
+    /// <param name="repository">Repository to read.</param>
+    /// <param name="id">Identifier of the instance.</param>
+    /// <returns>All transitions, in revision order.</returns>
+    public static async Task<IReadOnlyList<FlowInstanceTransition>> DrainTransitionsAsync(
+        IFlowInstanceRepository repository,
+        Guid id)
+    {
+        var transitions = new List<FlowInstanceTransition>();
+        string? cursor = null;
+        do
+        {
+            var request = new FlowInstancePageRequest(500, cursor);
+            var page = Success(await repository.GetTransitionsAsync(id, request, CancellationToken.None));
+            transitions.AddRange(page.Transitions);
+            cursor = page.NextCursor;
+        }
+        while (cursor is not null);
+
+        return transitions;
     }
 
     /// <summary>

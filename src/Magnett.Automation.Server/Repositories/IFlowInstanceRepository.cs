@@ -90,10 +90,23 @@ public interface IFlowInstanceRepository
     Task<Result<FlowInstancePage>> ListByStateAsync(FlowState state, FlowInstancePageRequest request, CancellationToken ct);
 
     /// <summary>
-    /// Reads the transitions of an instance in revision order. A purged instance keeps its transitions.
+    /// Reads one page of the transitions of an instance, in revision order. A purged instance keeps its
+    /// transitions. Read the next page with the cursor of the previous one, until the cursor is null.
     /// </summary>
+    /// <remarks>
+    /// Breaking change in 2.0.0: the method was <c>GetTransitionsAsync(Guid, CancellationToken)</c>, which
+    /// returned the whole list. Migration: pass <c>new FlowInstancePageRequest(500)</c> and follow
+    /// <see cref="FlowInstanceTransitionPage.NextCursor"/> until it is null.
+    /// </remarks>
     /// <param name="id">Identifier of the instance.</param>
+    /// <param name="request">Page size and cursor.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The transitions, or a failure carrying a <see cref="FlowInstanceNotFoundException"/>.</returns>
-    Task<Result<IReadOnlyList<FlowInstanceTransition>>> GetTransitionsAsync(Guid id, CancellationToken ct);
+    /// <returns>
+    /// The page, whose cursor is null on the last page. A failure carries a
+    /// <see cref="FlowInstanceNotFoundException"/> when the id is not stored, which takes precedence over
+    /// the cursor, or an <see cref="ArgumentException"/> when the cursor was not produced by this
+    /// repository for this instance.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">The request is null.</exception>
+    Task<Result<FlowInstanceTransitionPage>> GetTransitionsAsync(Guid id, FlowInstancePageRequest request, CancellationToken ct);
 }
