@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server;
 using Magnett.Automation.Server.Events;

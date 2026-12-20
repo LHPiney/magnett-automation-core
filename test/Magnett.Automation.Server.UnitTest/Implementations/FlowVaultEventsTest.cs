@@ -11,6 +11,7 @@ using Magnett.Automation.Core.StateMachines.Events;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Builders;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
+using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Models.Storage;
 using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server;

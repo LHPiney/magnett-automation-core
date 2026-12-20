@@ -1,6 +1,6 @@
 using System;
 
-namespace Magnett.Automation.Server.Snapshots;
+namespace Magnett.Automation.Server.Exceptions;
 
 /// <summary>
 /// Failure of a flow snapshot: a value that cannot be written, an unsupported format

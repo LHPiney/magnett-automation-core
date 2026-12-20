@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Events;
+using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server;
 using Magnett.Automation.Server.Builders;

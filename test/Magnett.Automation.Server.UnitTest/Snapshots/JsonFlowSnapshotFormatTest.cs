@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Snapshots;
 using Magnett.Automation.Server.Snapshots.Implementations;

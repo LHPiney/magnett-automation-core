@@ -4,11 +4,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server;
 using Magnett.Automation.Server.Paging;
-using Magnett.Automation.Server.Repositories;
-using Magnett.Automation.Server.Snapshots;
 using Magnett.Automation.Server.UnitTest.Fakes;
 using Xunit;
 

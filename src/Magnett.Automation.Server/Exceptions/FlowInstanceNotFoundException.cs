@@ -1,6 +1,6 @@
 using System;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Exceptions;
 
 /// <summary>
 /// The repository holds no record for the requested flow instance.
