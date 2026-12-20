@@ -531,11 +531,11 @@ public abstract class FlowInstanceRepositoryContractTest
     public async Task GetTransitionsAsync_WhenPageSizeEqualsCount_ReturnsOnePageWithNullCursor()
     {
         // AC-011
-        await AddedWithTransitionsAsync(3);
+        await AddedWithTransitionsAsync(5);
 
-        var page = await PageOfAsync(3);
+        var page = await PageOfAsync(5);
 
-        Assert.Equal(new long[] { 1, 2, 3 }, page.Transitions.Select(t => t.Revision));
+        Assert.Equal(new long[] { 1, 2, 3, 4, 5 }, page.Transitions.Select(t => t.Revision));
         Assert.Null(page.NextCursor);
     }
 
@@ -577,7 +577,7 @@ public abstract class FlowInstanceRepositoryContractTest
         Assert.Null(second.NextCursor);
     }
 
-    // ListByStateAsync
+    // GetTransitionsAsync cursor validation
 
     private static string Base64Of(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
 
@@ -591,7 +591,7 @@ public abstract class FlowInstanceRepositoryContractTest
     [InlineData("//79")] // base64 of bytes FF FE FD: not valid UTF-8
     public async Task GetTransitionsAsync_WhenCursorMalformed_FailsWithArgumentException(string cursor)
     {
-        // AC-012
+        // AC-013
         await AddedWithTransitionsAsync(3);
 
         var result = await ReadWithCursorAsync(InstanceId, cursor);
@@ -610,7 +610,7 @@ public abstract class FlowInstanceRepositoryContractTest
     [InlineData("ser:h:2f6c0000000000000000000000000001/1")] // the other repository's own format
     public async Task GetTransitionsAsync_WhenCursorHasValidBase64ButBadContent_FailsWithArgumentException(string content)
     {
-        // AC-012
+        // AC-013
         await AddedWithTransitionsAsync(3);
 
         var result = await ReadWithCursorAsync(InstanceId, Base64Of(content));
@@ -621,7 +621,7 @@ public abstract class FlowInstanceRepositoryContractTest
     [Fact]
     public async Task GetTransitionsAsync_WhenCursorIssuedForAnotherInstance_FailsWithArgumentException()
     {
-        // AC-012
+        // AC-013
         await AddedWithTransitionsAsync(3);
         var other = NewRecord(IdOf(2));
         await _repository.AddAsync(other, CreationOf(other), CancellationToken.None);
@@ -635,7 +635,7 @@ public abstract class FlowInstanceRepositoryContractTest
     [Fact]
     public async Task GetTransitionsAsync_WhenCursorComesFromAnotherRepository_FailsWithArgumentException()
     {
-        // AC-012
+        // AC-013
         await AddedWithTransitionsAsync(3);
         var foreign = CreateRepository();
         var record = NewRecord();
@@ -663,7 +663,7 @@ public abstract class FlowInstanceRepositoryContractTest
     [Fact]
     public async Task GetTransitionsAsync_WhenCursorIsListingCursor_FailsWithArgumentException()
     {
-        // AC-012
+        // AC-013
         await AddManyAsync(running: 3, paused: 0);
         var listingCursor = (await _repository.ListByStateAsync(
             FlowState.Running, new FlowInstancePageRequest(1), CancellationToken.None)).Value!.NextCursor;
@@ -677,7 +677,7 @@ public abstract class FlowInstanceRepositoryContractTest
     [Fact]
     public async Task GetTransitionsAsync_WhenIdNotStoredAndCursorInvalid_FailsWithNotFound()
     {
-        // AC-004, AC-013: the missing instance wins over the invalid cursor.
+        // AC-004, AC-012: the missing instance wins over the invalid cursor.
         var result = await ReadWithCursorAsync(InstanceId, "not-a-cursor");
 
         AssertFailure<FlowInstanceNotFoundException, FlowInstanceTransitionPage>(result);
@@ -689,6 +689,8 @@ public abstract class FlowInstanceRepositoryContractTest
         await Assert.ThrowsAsync<ArgumentNullException>(
             () => _repository.GetTransitionsAsync(InstanceId, null!, CancellationToken.None));
     }
+
+    // ListByStateAsync
 
     private async Task AddManyAsync(int running, int paused)
     {
