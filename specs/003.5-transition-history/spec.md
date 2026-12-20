@@ -2,7 +2,7 @@
 id: 003.5
 parent: 003
 depends-on: [003.2, 003.3]
-status: approved          # draft | in-review | reviewed | approved | implemented
+status: implemented        # draft | in-review | reviewed | approved | implemented
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -231,6 +231,14 @@ read through pages; none is weakened or removed.
   `Models/Storage`); the folder names are a design decision of this change.
   The layout is also written as a shared rule (`.claude/rules/folder-layout.md`).
   Approved by the maintainer on 2026-12-20.
+- 2026-12-20: implemented on `feature/003.5-transition-history`. Every acceptance
+  criterion (AC-001 to AC-007, AC-009 to AC-015) maps to a test or, for AC-015
+  namespaces, to a script check (42 Server files, no mismatch); AC-008 was
+  removed. Server line coverage is 95.5%. Open verifications: the Server
+  release notes entry, with the breaking changes (a), (b) and (c), is written
+  in 003.6 (D-1); no test proves that the cursor signature covers the revision
+  (the code does); the serializing fake binds a cursor to its repository only
+  through its issued set; the empty-page case is a design guarantee with no test.
 
 ## Exceptions to the constitution
 - None
