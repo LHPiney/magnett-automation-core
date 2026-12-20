@@ -116,15 +116,17 @@ cannot publish version 2 of a named flow.
     is greater than zero, and the stem equals
     `value.ToString(CultureInfo.InvariantCulture)`. So `01.json`, `+1.json`,
     `-1.json`, `0.json`, ` 1.json` and a stem above `int.MaxValue` (parse
-    overflow) are not versions and are ignored, as are `.<guid>.tmp` files. The
+    overflow) are not versions and are ignored, as are `.<guid>.tmp` and
+    `.<version>.lock` files. The
     latest version is the highest value. `GetAsync(key, n)` opens `<n>.json`
     directly and lists nothing.
   - Add, after the checks of DEC-2: create the folders; write the JSON to a
     temporary file in the key folder named `.<guid>.tmp` (never a version name),
     opened with `FileMode.CreateNew`; flush it to disk
     (`FileStream.Flush(true)`) and dispose it before the move, so a crash never
-    leaves a truncated file under a version name; then
-    `File.Move(temp, final, overwrite: false)`. The move is the exclusive step.
+    leaves a truncated file under a version name; then publish it with the
+    lock-file protocol below. The exclusive step is the `FileMode.CreateNew`
+    lock file, not the move.
   - Temporary file cleanup: a `finally` block deletes the temporary file on
     every failure and on cancellation, once it exists. The delete is best
     effort: an exception from it is swallowed and never replaces the original
@@ -135,20 +137,51 @@ cannot publish version 2 of a named flow.
     if `File.Exists(final)` the result is the already-exists failure; otherwise
     it is an I/O failure carrying the original exception (DEC-10). Any other
     I/O error on add (creating folders, writing the temporary file) is an I/O
-    failure too. On Unix, if `link()` succeeds and the following `unlink(temp)`
-    throws, the final file holds this call's content but the call reports
-    already-exists. Accepted: the version is stored, and a `GetAsync` shows it.
-  - Exclusiveness of `File.Move(overwrite: false)`: on Windows it calls
-    `MoveFileEx` without `MOVEFILE_REPLACE_EXISTING`, which is atomic and fails
-    when the target exists. On Unix .NET uses `link()` then `unlink()`, which is
-    exclusive; on file systems without hard links (some SMB mounts, FAT, exFAT)
-    it falls back to check-then-rename, which is not exclusive. FR-003 under
-    concurrent calls is guaranteed only where the exclusive step is supported.
-    The fallback for file systems where it is not is a `FileMode.CreateNew`
-    lock file per key and version; whether the repository always uses it is
-    decided by the experiment deferred to the plan (Open questions).
+    failure too.
+  - Exclusiveness of `File.Move(overwrite: false)`: it is not exclusive on
+    Unix. A plan-phase experiment on macOS (APFS; .NET 8, 10 and 11) with N
+    concurrent callers moving different temporary files to the same final path
+    saw two or more callers succeed in 2,686 of 2,700 trials: the last rename
+    wins and the content of one winner remains; the losers get an `IOException`
+    (EEXIST) with `File.Exists(final)` true. The likely cause, not verified in
+    the .NET source, is a check of the destination followed by `rename()`,
+    which overwrites. With a destination that already exists before the call
+    the move throws `IOException` and `File.Exists(final)` is true; with a
+    directory named `1.json` as destination it throws `IOException` and
+    `File.Exists(final)` is false. On Windows, `MoveFileEx` without
+    `MOVEFILE_REPLACE_EXISTING` is documented as exclusive. The repository
+    therefore never relies on the move for exclusiveness and always uses this
+    protocol, after the temporary file is written, flushed (`Flush(true)`) and
+    disposed:
+    1. Acquire an in-process stripe: one of 32 static `SemaphoreSlim`
+       instances, chosen by a `StringComparer.OrdinalIgnoreCase` hash of the
+       final path. The stripes are static so two repository instances on the
+       same folder in one process still serialise; without them, in-process
+       losers would hit the lock file and report an I/O failure instead of
+       already-exists.
+    2. Open `<key folder>/.<version>.lock` with `FileMode.CreateNew`,
+       `FileShare.None` and `FileOptions.DeleteOnClose`. If that throws
+       `IOException` and the lock file exists, return an I/O failure whose
+       message names the key, the version and the lock path, and says that
+       another process is adding that version or a crash left the lock.
+    3. If `File.Exists(final)`, return the already-exists failure.
+    4. `File.Move(temp, final, overwrite: false)`, with the failure mapping
+       above.
+    5. Dispose the lock (which deletes it), release the stripe, and delete the
+       temporary file in the existing `finally`.
+    The lock name never matches a version file name, so `GetAsync` ignores it.
+    The repository never removes a stale lock left by a crash, the same rule as
+    for stray temporary files; a stale lock blocks only `AddAsync` of that one
+    version (AC-025). In the experiment `FileMode.CreateNew` on a lock path was
+    exclusive in every trial (N=16, 300 trials), and the protocol gave exactly
+    one success and 15 already-exists failures in every trial, leaving only the
+    winner's file and no temporary file. Verified only on macOS; Linux is
+    expected to behave the same (shared Unix code in .NET). FR-003 under
+    concurrent calls holds wherever `CreateNew` is exclusive (local file
+    systems); network file systems are a documented limit.
   - Cross-process safety: concurrency is tested in-process (AC-004); safety
-    across processes sharing a folder relies on the same OS guarantee and is not
+    across processes sharing a folder relies on `FileMode.CreateNew`
+    (`O_EXCL` on Unix) on the lock file, not on `File.Move`, and is not
     tested.
   - Get: the repository opens the version file itself (`FileMode.Open`,
     `FileAccess.Read`, `FileShare.Read`) and passes the stream to
@@ -274,7 +307,7 @@ cannot publish version 2 of a named flow.
   | Not a Core definition | `NotSupportedException` | file only | `AddAsync` given another `IFlowDefinition` (DEC-5) |
   | Invalid definition | `InvalidFlowDefinitionSchemaException`, inner: the validator's exception | file only | `AddAsync` of a definition that fails validation (DEC-5 wrapping rule) |
   | Corrupt file | `InvalidFlowDefinitionSchemaException`, inner: the loader's, validator's or mapper's exception; no inner for a key or version mismatch | file only | invalid, truncated or schema-invalid JSON, unknown node type, path mismatch |
-  | I/O failure | the original `IOException` or `UnauthorizedAccessException`; for a failed save, an `IOException` wrapping the loader's exception (DEC-5) | file only | any other file-system error while listing, opening, creating folders, writing or moving (DEC-4) |
+  | I/O failure | the original `IOException` or `UnauthorizedAccessException`; for a failed save, an `IOException` wrapping the loader's exception (DEC-5) | file only | any other file-system error while listing, opening, creating folders, writing or moving; lock file present (another process adding the same version, or a stale lock after a crash) (DEC-4) |
   - `DefinitionNotFoundException` and `DefinitionAlreadyExistsException` are
     public, in `Magnett.Automation.Core.WorkFlows.Definitions.Exceptions`, with
     XML docs. They derive from `Exception`, not from
@@ -346,8 +379,9 @@ Both implementations are in namespace
 - FR-002: a restored instance uses the definition version it was created with,
   also after a newer version is added.
 - FR-003: adding a definition whose key and version already exist fails and
-  changes nothing, in both repositories, also under concurrent calls where the
-  file system supports the exclusive step (DEC-4).
+  changes nothing, in both repositories, also under concurrent calls; in the
+  file repository this is exclusive wherever `FileMode.CreateNew` is exclusive
+  (local file systems); network file systems are a documented limit (DEC-4).
 - FR-004: a restore or get whose stored version is not in the repository fails
   without an exception and changes nothing.
 - FR-005: the file repository writes a definition as JSON and reads it back
@@ -407,12 +441,14 @@ Both implementations are in namespace
   returns the same type, and `HasLink` is true for every known link; the file
   is the JSON model with nodes and links sorted by key. The test compares only
   through `IFlowDefinition` and knows the keys.
-- AC-010 (FR-005, FR-006, FR-007): Given a key that is empty, `../x`, `a/b`,
-  `a\b`, `.x`, `x.`, `CON`, `com1`, `nul.txt`, `my flow` (a space), `ordén`
+- AC-010 (FR-005, FR-006, FR-007): Given a key that is `../x`, `a/b`, `a\b`,
+  `.x`, `x.`, `CON`, `com1`, `nul.txt`, `my flow` (a space), `ordén`
   (non-ASCII), or longer than 100 characters, or a version of zero or less,
   when `AddAsync` or `GetAsync` runs, then it returns a failed `Result`
   carrying `ArgumentException`, throws nothing, and in the file repository no
-  folder or file is created or read. A version of zero on `AddAsync` is built
+  folder or file is created or read. An empty key gives the same result on
+  `GetAsync` only: `CommonNamedKey.Create("")` throws, so no
+  `IFlowDefinition` with an empty key can reach `AddAsync`. A version of zero on `AddAsync` is built
   with the internal `FlowDefinition.Create(key, 0, ...)`, since the builder
   rejects it (DEC-12). A key in Guid string form succeeds. A null key on
   `GetAsync` and a null definition on `AddAsync` throw `ArgumentNullException`.
@@ -484,6 +520,10 @@ Both implementations are in namespace
   builds and `AddAsync` returns the invalid-input failure (AC-010).
 - AC-024 (FR-008): Given `FlowDefinitionBuilder.Create()`, when a definition is
   built, then its key is in Guid string form and its version is 1.
+- AC-025 (FR-003): Given a stale `.1.lock` file in the key folder, when
+  `AddAsync` of version 1 is called on the file repository, then it fails with
+  an I/O failure carrying `IOException` whose message names the lock file, no
+  version file is written and no `.tmp` file remains in the key folder.
 
 Not tested, with the reason:
 - The I/O branch of `GetAsync` (an `IOException` other than not found, or an
@@ -502,7 +542,7 @@ Not tested, with the reason:
   The file-only checks inside AC-003, AC-004 and AC-016 (folder contents, no
   `.tmp` file) are in `FileFlowDefinitionRepositoryTest`.
 - File repository only (AC-009, AC-010 constructor, AC-011, AC-014, AC-015,
-  AC-021): `FileFlowDefinitionRepositoryTest` in Core.UnitTest. AC-015 and the
+  AC-021, AC-025): `FileFlowDefinitionRepositoryTest` in Core.UnitTest. AC-015 and the
   version-zero case of AC-010 need internals (`FlowDefinition` is internal) and
   Core.UnitTest has `InternalsVisibleTo`. The in-memory half of AC-015 is in
   `InMemoryFlowDefinitionRepositoryTest`.
@@ -560,7 +600,10 @@ Not tested, with the reason:
   existing key and version now fails. Release notes for the Server belong to
   003.6.
 - Affected: `FlowVault` constructor, `Create` and the XML doc that refers to
-  them, `IFlowVault.PublishDefinitionAsync` (XML doc),
+  them, `IFlowVault.PublishDefinitionAsync` (XML doc), the XML docs of
+  `IFlowVault.GetInstanceAsync` and `IFlowVault.RestoreInstanceAsync` (one
+  line each mentioning the `DefinitionNotFoundException` failure, DEC-6; no
+  new scope),
   `FlowDefinitionRegistryIntegrationTest`, `VaultHarness`, `FlowVaultEventsTest`,
   `FlowDefinitionBuilder` (new overload and XML docs).
 - Work items for release notes (Core only): add to `v.2.0.0 (Unreleased)` in
@@ -573,8 +616,10 @@ Not tested, with the reason:
 - Docs (constitution 7): `docs/` and the README never mention the registry, so
   nothing is removed. A new "Flow definitions" section is added to
   `docs/api/index.md`, which has none: the repository contract, both
-  implementations, the file layout, the safe-key rule, immutable versions, the
-  failure kinds, and building a versioned definition with
+  implementations, the file layout, the lock file used by `AddAsync` and the
+  note that a stale lock left by a crash blocks adding that version until the
+  host removes it, the safe-key rule, immutable versions, the failure kinds,
+  and building a versioned definition with
   `FlowDefinitionBuilder.Create(key, version)`.
 - Migration hint, for in-repo callers only (`FlowVault`, Server tests):
   replace `FlowDefinitionRegistry.Create()` with
@@ -595,20 +640,19 @@ Not tested, with the reason:
   versions and stray temporary files (AC-014), a definition that is not Core's
   (AC-015), case-only key differences (AC-013), an I/O error that is not an
   existing version, on folder creation and on the move (AC-021).
-- A crash during `AddAsync` leaves at most a temporary file. The repository
-  never removes it; `GetAsync` ignores it (DEC-4, AC-014).
-- On Unix, `link()` succeeding and `unlink(temp)` failing reports
-  already-exists although the version was stored by this call (DEC-4).
-  Accepted; not tested (cannot be provoked deterministically).
+- A crash during `AddAsync` leaves at most a temporary file and a lock file.
+  The repository never removes them; `GetAsync` ignores both (DEC-4, AC-014).
+  A stale lock makes `AddAsync` of that one version an I/O failure that names
+  the lock file (AC-025).
 - A hand-written file under a mixed-case folder on a case-sensitive file
   system is ignored (DEC-4). Not tested: the outcome depends on the file
   system.
-- Two processes sharing a folder: exclusive create makes `AddAsync` safe where
-  the file system supports it (DEC-4); not tested across processes. There is
-  no locking on reads, and `GetAsync` of the latest version can miss a file
-  being added at that moment. Accepted.
-- File systems without hard links on Unix: concurrent adds are not exclusive
-  unless the lock-file fallback is used (DEC-4, deferred to the plan).
+- Two processes sharing a folder: the `FileMode.CreateNew` lock file makes
+  `AddAsync` safe where `CreateNew` is exclusive (DEC-4); not tested across
+  processes. There is no locking on reads, and `GetAsync` of the latest
+  version can miss a file being added at that moment. Accepted.
+- Concurrent adds are exclusive wherever `CreateNew` is exclusive (local file
+  systems); network file systems are a documented limit (DEC-4, FR-003).
 - A full path above the platform limit: I/O failure (DEC-4). Not tested: the
   limit differs per platform.
 
@@ -618,8 +662,9 @@ Not tested, with the reason:
 - [x] Validator on a mapped definition: yes, no overload needed (DEC-5).
 - [x] Mapper access to nodes and links: internal member on `FlowDefinition`,
       `IFlowDefinition` unchanged (DEC-5).
-- [x] Exclusive and atomic add: `File.Move` without overwrite, failure mapping
-      (DEC-4).
+- [x] Exclusive and atomic add: temporary file, `FileMode.CreateNew` lock
+      file and in-process stripe, then `File.Move` without overwrite, with
+      failure mapping (DEC-4).
 - [x] Key case and safe-key rule (DEC-4); cancellation (DEC-11).
 - [x] Failure kinds: typed exceptions (DEC-10), decided by the maintainer on
       2026-12-20.
@@ -627,11 +672,16 @@ Not tested, with the reason:
       locations".
 - [x] Public way to build a definition with a key and version: a builder
       overload (DEC-12), decided by the maintainer on 2026-12-20.
-- [ ] Deferred to the plan, with a reason (it needs a code experiment on each
-      OS): confirm that `File.Move(overwrite: false)` is atomic and exclusive on
-      Linux, macOS and Windows CI runners, and decide whether the repository
-      always uses the `FileMode.CreateNew` lock file or only documents the
-      limitation for file systems without hard links.
+- [x] Exclusiveness of `File.Move(overwrite: false)` and the lock file
+      (deferred to the plan, now closed): a plan-phase experiment on macOS
+      (.NET 8, 10 and 11) showed the move is not exclusive on Unix (two or more
+      winners in 2,686 of 2,700 trials), while `FileMode.CreateNew` on a lock
+      path was exclusive in every trial and the protocol gave exactly one
+      winner in every trial. The repository always uses the lock file and an
+      in-process stripe (DEC-4). Verified only on macOS; Linux expected the
+      same; Windows documented as exclusive; network file systems and
+      cross-process concurrency not verified. Approved by the maintainer on
+      2026-12-20.
 
 ## Exceptions to the constitution
 - None
@@ -675,3 +725,11 @@ Not tested, with the reason:
   failures; `ArgumentException` failures versus thrown null arguments (DEC-2);
   loader failure tests in the integration project; PR note on moved tests.
 - 2026-12-20: approved by the maintainer.
+- 2026-12-20: plan-phase experiment showed `File.Move` is not exclusive on
+  Unix; lock-file protocol and stripe adopted (DEC-4, FR-003, DEC-10, AC-010,
+  AC-025). Also: lock files ignored by `GetAsync`, edge cases and docs item
+  updated, `IFlowVault.GetInstanceAsync` and `RestoreInstanceAsync` XML docs
+  mention the not-found failure, deferred open question closed; the Unix
+  `link()`/`unlink()` claim and its accepted `unlink` failure (previous entry)
+  are withdrawn, as the premise was wrong. Approved by
+  the maintainer.
