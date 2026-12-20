@@ -2,7 +2,7 @@
 id: 003.4
 parent: 003
 depends-on: [003.3]
-status: approved         # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: implemented       # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -733,3 +733,4 @@ Not tested, with the reason:
   `link()`/`unlink()` claim and its accepted `unlink` failure (previous entry)
   are withdrawn, as the premise was wrong. Approved by
   the maintainer.
+- 2026-12-20: implemented in PR #54. Every acceptance criterion (AC-001 to AC-025) maps to a test; one contract suite runs on the in-memory and the file repository. Open verifications: Windows, Linux and cross-process behaviour of the lock file are not exercised (macOS only locally; CI runs on ubuntu-latest); the in-memory repository keeps the definition instance it was given (documented in `docs/api/index.md`); Server release notes are written in 003.6 (D-1).

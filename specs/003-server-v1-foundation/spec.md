@@ -121,7 +121,7 @@ at a time.
 | 003.1 | `specs/003.1-serialization` | implemented |
 | 003.2 | `specs/003.2-instance-model` | implemented |
 | 003.3 | `specs/003.3-repository-persistence` | implemented |
-| 003.4 | `specs/003.4-definitions-versioning` | draft |
+| 003.4 | `specs/003.4-definitions-versioning` | implemented |
 | 003.5 | `specs/003.5-transition-history` | draft |
 | 003.6 | `specs/003.6-events-public-api` | draft |
 
