@@ -118,7 +118,7 @@ public class FlowVaultDefinitionsTest
 
         Assert.True(result.IsFailure);
         Assert.IsType<DefinitionNotFoundException>(result.Exception);
-        Assert.Equal(result.Exception.Message, result.ErrorMessage);
+        Assert.Equal(result.Exception?.Message, result.ErrorMessage);
         Assert.Empty(vault.LocalEvents);
         Assert.True((await _store.GetAsync(snapshot.InstanceId, CancellationToken.None)).IsFailure);
     }
@@ -167,7 +167,7 @@ public class FlowVaultDefinitionsTest
 
         Assert.True(result.IsFailure);
         Assert.IsType<DefinitionNotFoundException>(result.Exception);
-        Assert.Equal(result.Exception.Message, result.ErrorMessage);
+        Assert.Equal(result.Exception?.Message, result.ErrorMessage);
         Assert.Empty(vault.LocalEvents);
         var stored = VaultHarness.Success(await _store.GetAsync(instance.Flow.Id, CancellationToken.None));
         Assert.Equal(instance.Revision, stored.Revision);

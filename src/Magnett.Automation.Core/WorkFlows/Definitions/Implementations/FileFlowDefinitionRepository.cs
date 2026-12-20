@@ -217,7 +217,7 @@ public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
         return Result.Success();
     }
 
-    private async Task<Result> PublishAsync(string tempPath, string keyFolder, string key, int version, CancellationToken ct)
+    private static async Task<Result> PublishAsync(string tempPath, string keyFolder, string key, int version, CancellationToken ct)
     {
         var finalPath = VersionPath(keyFolder, version);
         var stripe    = Stripes[(StringComparer.OrdinalIgnoreCase.GetHashCode(finalPath) & int.MaxValue) % Stripes.Length];
