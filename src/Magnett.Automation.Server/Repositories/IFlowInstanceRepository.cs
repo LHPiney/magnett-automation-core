@@ -2,6 +2,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Models.Storage;
+using Magnett.Automation.Server.Models.Vault;
 
 namespace Magnett.Automation.Server.Repositories;
 

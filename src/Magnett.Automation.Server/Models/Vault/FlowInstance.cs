@@ -1,7 +1,7 @@
 using System;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
 
-namespace Magnett.Automation.Server;
+namespace Magnett.Automation.Server.Models.Vault;
 
 /// <summary>
 /// A flow together with the revision of the stored record it was read at. Pass the last

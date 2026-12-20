@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Magnett.Automation.Server.Models.Storage;
 
 namespace Magnett.Automation.Server.Repositories;
 

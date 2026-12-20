@@ -5,6 +5,7 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Snapshots;
 

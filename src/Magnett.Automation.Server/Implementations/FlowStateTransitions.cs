@@ -1,6 +1,7 @@
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.StateMachines;
 using Magnett.Automation.Core.StateMachines.Builders;
+using Magnett.Automation.Server.Models.Vault;
 
 namespace Magnett.Automation.Server.Implementations;
 

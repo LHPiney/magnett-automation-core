@@ -7,6 +7,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Models.Storage;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Repositories;
 
 namespace Magnett.Automation.Server.UnitTest.Fakes;

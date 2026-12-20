@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Models.Storage;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server;
 using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.UnitTest.Fakes;

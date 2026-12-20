@@ -9,6 +9,8 @@ using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
 using Magnett.Automation.Server.Implementations;
+using Magnett.Automation.Server.Models.Storage;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Repositories.Implementations;
 using Microsoft.Extensions.Logging.Abstractions;

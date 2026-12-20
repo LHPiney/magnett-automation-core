@@ -1,7 +1,8 @@
 using Xunit;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server;
 
-namespace Magnett.Automation.Server.UnitTest;
+namespace Magnett.Automation.Server.UnitTest.Models.Vault;
 
 public class FlowStateTest
 {

@@ -8,6 +8,7 @@ using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server;
 using Magnett.Automation.Server.Events;
 using Magnett.Automation.Server.Implementations;

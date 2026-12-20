@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Models.Vault;
 
 namespace Magnett.Automation.Server.Snapshots;
 

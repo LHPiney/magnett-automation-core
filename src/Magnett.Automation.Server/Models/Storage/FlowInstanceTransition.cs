@@ -1,6 +1,7 @@
 using System;
+using Magnett.Automation.Server.Models.Vault;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Models.Storage;
 
 /// <summary>
 /// One entry of the state history of a flow instance.

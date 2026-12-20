@@ -1,6 +1,6 @@
 using Magnett.Automation.Core.Commons;
 
-namespace Magnett.Automation.Server;
+namespace Magnett.Automation.Server.Models.Vault;
 
 public record FlowState : Enumeration
 {
