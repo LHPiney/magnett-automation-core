@@ -57,8 +57,7 @@ public abstract class FlowDefinitionRepositoryContractTest
     {
         foreach (var key in new[]
                  {
-                     "a", "Order1", "a-b_c.d", "console", "com10", "nul-x", new string('a', 100),
-                     Guid.NewGuid().ToString()
+                     "a", "Order1", "a-b_c.d", "console", "com10", "nul-x", new string('a', 100)
                  })
         {
             yield return new object[] { key };

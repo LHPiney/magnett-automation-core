@@ -287,7 +287,7 @@ Both methods return a failed `Result` for expected failures, so the caller check
 
 #### Implementations
 
-- **InMemoryFlowDefinitionRepository**: Keeps definitions in memory. It is thread-safe and accepts any `IFlowDefinition`. Use it in tests and for development.
+- **InMemoryFlowDefinitionRepository**: Keeps definitions in memory. It is thread-safe and accepts any `IFlowDefinition`. Use it in tests and for development. It keeps the definition instance it was given, so do not keep modifying the builder after `AddAsync`: a later change would alter the stored version.
 - **FileFlowDefinitionRepository**: Keeps one JSON file per version. It only stores Core definitions. `new FileFlowDefinitionRepository(directory, validator)` takes the root folder and an optional `IFlowDefinitionValidator`. The constructor does not touch the file system; the folders are created on the first add.
 
 #### Keys and versions
@@ -346,7 +346,7 @@ The `key` and `version` in the file must match its path. A file written by hand 
 
 #### Lock file
 
-`AddAsync` writes the JSON to a temporary file and then publishes it while holding a lock file `<directory>/<key>/.<version>.lock`. This makes the add exclusive across threads and across processes that share a local folder. The repository removes its own lock when the add ends.
+`AddAsync` writes the JSON to a temporary file and then publishes it while holding a lock file `<directory>/<lower-case key>/.<version>.lock`. This makes the add exclusive across threads and across processes that share a local folder. The repository removes its own lock when the add ends.
 
 A crash can leave a stale lock on Unix. A stale lock blocks only adding that version, which fails with an `IOException` that names the lock file. Delete the file by hand to unblock it. `GetAsync` ignores lock files, and other versions are not affected. Network file systems do not guarantee the exclusive create that the lock relies on, so they are not supported.
 

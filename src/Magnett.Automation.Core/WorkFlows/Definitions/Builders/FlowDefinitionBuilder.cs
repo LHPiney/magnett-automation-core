@@ -42,6 +42,13 @@ public class FlowDefinitionBuilder
             () => this);
     }
 
+    /// <summary>
+    /// Adds a node and marks it as the initial node of the definition.
+    /// </summary>
+    /// <typeparam name="TNodeType">The type that implements the node.</typeparam>
+    /// <param name="nodeName">The node name.</param>
+    /// <returns>A link builder to connect the node to others.</returns>
+    /// <exception cref="ArgumentNullException">The node name is null.</exception>
     public INodeLinkBuilder WithInitialNode<TNodeType>(CommonNamedKey nodeName)
     {
         ArgumentNullException.ThrowIfNull(nodeName);
@@ -51,6 +58,12 @@ public class FlowDefinitionBuilder
         return WithNode<TNodeType>(nodeName);
     }
 
+    /// <summary>
+    /// Adds a node to the definition.
+    /// </summary>
+    /// <typeparam name="TNodeType">The type that implements the node.</typeparam>
+    /// <param name="nodeName">The node name.</param>
+    /// <returns>A link builder to connect the node to others.</returns>
     public INodeLinkBuilder WithNode<TNodeType>(CommonNamedKey nodeName)
     {
         _nodes.Add(
@@ -63,8 +76,15 @@ public class FlowDefinitionBuilder
             () => this);
     }
 
+    /// <summary>
+    /// Builds the definition. It has the key and version chosen with <see cref="Create(string, int)"/>,
+    /// or a <see cref="Guid"/> key and version 1 when the builder was made with <see cref="Create()"/>.
+    /// </summary>
+    /// <returns>The new definition.</returns>
+    /// <exception cref="ArgumentNullException">No initial node was set.</exception>
     public IFlowDefinition BuildDefinition()
     {
+        // The "!" is safe: FlowDefinition rejects a null initial node with ArgumentNullException.
         return _key is null
             ? FlowDefinition.Create(_initialNode!, _nodes, _links)
             : FlowDefinition.Create(_key, _version, _initialNode!, _nodes, _links);

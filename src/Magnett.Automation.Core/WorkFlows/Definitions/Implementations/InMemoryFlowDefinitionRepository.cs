@@ -11,6 +11,10 @@ namespace Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
 /// development. It applies the same key rule as the file repository and accepts any
 /// <see cref="IFlowDefinition"/>. It is thread-safe.
 /// </summary>
+/// <remarks>
+/// The repository keeps the definition instance it was given and does not copy it. Do not keep
+/// modifying the builder after <see cref="AddAsync"/>: a later change would alter the stored version.
+/// </remarks>
 public class InMemoryFlowDefinitionRepository : IFlowDefinitionRepository
 {
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<int, IFlowDefinition>> _definitions = new();

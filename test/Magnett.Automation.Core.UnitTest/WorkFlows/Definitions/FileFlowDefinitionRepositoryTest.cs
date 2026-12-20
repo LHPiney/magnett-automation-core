@@ -324,6 +324,21 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
         Assert.False(Directory.Exists(_directory));
     }
 
+    [Fact]
+    public async Task AddAsync_WhenKeyEscapesTheDirectory_CreatesNothingOutsideIt()
+    {
+        var root = Path.Combine(_directory, "root");
+        var escaped = Path.GetFullPath(Path.Combine(root, "..", "x"));
+        var repository = new FileFlowDefinitionRepository(root);
+
+        var result = await repository.AddAsync(Build("../x", 1));
+
+        Assert.IsAssignableFrom<ArgumentException>(result.Exception);
+        Assert.False(Directory.Exists(root));
+        Assert.False(Directory.Exists(escaped));
+        Assert.False(File.Exists(escaped));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

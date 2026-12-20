@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Magnett.Automation.Core.UnitTest.WorkFlows.Definitions.Serialization;
 
-public class FlowDefinitionModelMapperToModelTest
+public class FlowDefinitionModelMapperTest
 {
     public class NestedNode
     {
