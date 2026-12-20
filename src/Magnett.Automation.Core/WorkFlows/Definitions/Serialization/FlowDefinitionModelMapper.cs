@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.WorkFlows.Definitions.Collections;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
@@ -8,6 +9,37 @@ namespace Magnett.Automation.Core.WorkFlows.Definitions.Serialization;
 
 internal static class FlowDefinitionModelMapper
 {
+    /// <summary>
+    /// Maps a definition to its JSON model. Nodes and links are sorted (ordinal) by key so the same
+    /// definition always produces the same model, and node types are stored as assembly-qualified names.
+    /// </summary>
+    public static FlowDefinitionModel ToModel(FlowDefinition definition)
+    {
+        return new FlowDefinitionModel
+        {
+            Key         = definition.Key.Name,
+            Version     = definition.Version,
+            InitialNode = definition.InitialNode.Name,
+            Nodes = definition.Nodes
+                .OrderBy(n => n.Key.Name, StringComparer.Ordinal)
+                .Select(n => new NodeDefinitionModel
+                {
+                    Key      = n.Key.Name,
+                    NodeType = n.NodeType.AssemblyQualifiedName ?? n.NodeType.FullName ?? n.NodeType.Name
+                })
+                .ToList(),
+            Links = definition.Links
+                .OrderBy(l => l.Key.Name, StringComparer.Ordinal)
+                .Select(l => new NodeLinkModel
+                {
+                    FromNodeKey = l.FromNodeKey.Name,
+                    ToNodeKey   = l.ToNodeKey.Name,
+                    Code        = l.Code
+                })
+                .ToList()
+        };
+    }
+
     public static IFlowDefinition ToFlowDefinition(FlowDefinitionModel model)
     {
         var key = CommonNamedKey.Create(model.Key);

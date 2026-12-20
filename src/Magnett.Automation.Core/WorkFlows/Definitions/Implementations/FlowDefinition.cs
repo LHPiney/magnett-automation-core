@@ -73,6 +73,16 @@ internal class  FlowDefinition : IFlowDefinition
         return _links.Get(linkKey);
     }
     #endregion
+
+    /// <summary>
+    /// The node definitions, in no particular order. Used by the model mapper.
+    /// </summary>
+    internal IEnumerable<INodeDefinition> Nodes => _nodes.GetValues();
+
+    /// <summary>
+    /// The links between nodes, in no particular order. Used by the model mapper.
+    /// </summary>
+    internal IEnumerable<INodeLink> Links => _links.GetValues();
        
     /// <summary>
     /// Creates a new FlowDefinition instance with the specified initial node, nodes, and links.
