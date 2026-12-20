@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -269,6 +270,29 @@ public class FlowVault : EventEmitterEntity, IFlowVault
         }
 
         return await _repository.ListByStateAsync(state, request, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<FlowInstanceHistoryPage>> GetInstanceHistoryAsync(
+        Guid id,
+        FlowInstancePageRequest request,
+        CancellationToken ct)
+    {
+        if (request == null)
+        {
+            return Result<FlowInstanceHistoryPage>.Failure("Page request cannot be null");
+        }
+
+        var transitionsResult = await _repository.GetTransitionsAsync(id, request, ct);
+        if (transitionsResult.IsFailure)
+        {
+            return Result<FlowInstanceHistoryPage>.Failure(
+                transitionsResult.ErrorMessage ?? "Failed to read the flow instance history", transitionsResult.Exception);
+        }
+
+        var page = transitionsResult.Value;
+        var entries = page.Transitions.Select(ToHistoryEntry).ToList();
+        return Result<FlowInstanceHistoryPage>.Success(new FlowInstanceHistoryPage(entries, page.NextCursor));
     }
 
     /// <inheritdoc />
@@ -549,6 +573,16 @@ public class FlowVault : EventEmitterEntity, IFlowVault
 
         var flowRunner = FlowRunner.Create(definition, contextResult.Value, currentNodeKey, EventBus, _logger);
         return Result<IFlow>.Success(Flow.Create(snapshot.InstanceId, flowRunner));
+    }
+
+    private static FlowInstanceHistoryEntry ToHistoryEntry(FlowInstanceTransition transition)
+    {
+        return new FlowInstanceHistoryEntry(
+            transition.InstanceId,
+            transition.PreviousState,
+            transition.NewState,
+            transition.Revision,
+            transition.ChangedAt);
     }
 
     private async Task<Result<FlowInstance>> FailCreationAsync(

@@ -85,6 +85,22 @@ public interface IFlowVault
     Task<Result<FlowInstancePage>> ListInstancesAsync(FlowState state, FlowInstancePageRequest request, CancellationToken ct);
 
     /// <summary>
+    /// Gets the state history of an instance, page by page, in revision order. It works for an instance in
+    /// any state, purged or not, and never opens its snapshot, so a purged or unreadable snapshot does not
+    /// affect it. Fails, without an exception, when the instance is not stored, which takes precedence over
+    /// the cursor, and fails with an <see cref="ArgumentException"/> when the cursor was not produced for this
+    /// instance. It sends no event.
+    /// </summary>
+    /// <remarks>
+    /// Breaking change for implementers of <see cref="IFlowVault"/>. Migration: implement the member.
+    /// </remarks>
+    /// <param name="id">Identifier of the instance.</param>
+    /// <param name="request">Page size and cursor.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>One page of history entries, or a failure.</returns>
+    Task<Result<FlowInstanceHistoryPage>> GetInstanceHistoryAsync(Guid id, FlowInstancePageRequest request, CancellationToken ct);
+
+    /// <summary>
     /// Stores the flow and moves its stored state to <paramref name="state"/> in one write. The instance must
     /// be the one last returned by the vault, because the write succeeds only when the stored revision equals
     /// <see cref="FlowInstance.Revision"/>. The transition from the stored state is validated by the state
