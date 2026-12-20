@@ -1,16 +1,20 @@
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
 using Xunit;
 
 namespace Magnett.Automation.Core.IntegrationTest.WorkFlows.Definitions;
 
-public class FlowDefinitionRegistryIntegrationTest
+public class FileFlowDefinitionRepositoryIntegrationTest : IDisposable
 {
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "magnett-" + Guid.NewGuid().ToString("N"));
+
     private static string GetTestDefinitionPath()
     {
-        var assemblyLocation = typeof(FlowDefinitionRegistryIntegrationTest).Assembly.Location;
+        var assemblyLocation = typeof(FileFlowDefinitionRepositoryIntegrationTest).Assembly.Location;
         var assemblyDirectory = Path.GetDirectoryName(assemblyLocation) ?? Directory.GetCurrentDirectory();
         
         var testDefinitionPath = Path.Combine(assemblyDirectory, "WorkFlows", "Definitions", "saga-pattern.json");
@@ -33,13 +37,28 @@ public class FlowDefinitionRegistryIntegrationTest
         return testDefinitionPath;
     }
 
-    [Fact]
-    public async Task LoadAsync_WithValidJsonFile_ShouldLoadDefinition()
+    public void Dispose()
     {
-        var registry = FlowDefinitionRegistry.Create();
-        var filePath = GetTestDefinitionPath();
+        if (Directory.Exists(_directory))
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
+    }
 
-        var result = await registry.LoadAsync(filePath);
+    private async Task<Result<IFlowDefinition>> GetSagaAsync()
+    {
+        var keyFolder = Path.Combine(_directory, "saga-pattern");
+        Directory.CreateDirectory(keyFolder);
+        File.Copy(GetTestDefinitionPath(), Path.Combine(keyFolder, "1.json"));
+
+        var repository = new FileFlowDefinitionRepository(_directory);
+        return await repository.GetAsync("saga-pattern", 1);
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenSagaFileInKeyFolder_ReturnsKeyAndVersion()
+    {
+        var result = await GetSagaAsync();
 
         Assert.True(result.IsSuccess, $"Error loading definition: {result.ErrorMessage}");
         Assert.NotNull(result.Value);
@@ -48,12 +67,9 @@ public class FlowDefinitionRegistryIntegrationTest
     }
 
     [Fact]
-    public async Task LoadAsync_WithValidJsonFile_ShouldHaveAllNodes()
+    public async Task GetAsync_WhenSagaFileInKeyFolder_HasAllNodes()
     {
-        var registry = FlowDefinitionRegistry.Create();
-        var filePath = GetTestDefinitionPath();
-
-        var result = await registry.LoadAsync(filePath);
+        var result = await GetSagaAsync();
 
         Assert.True(result.IsSuccess);
         var definition = result.Value!;
@@ -67,12 +83,9 @@ public class FlowDefinitionRegistryIntegrationTest
     }
 
     [Fact]
-    public async Task LoadAsync_WithValidJsonFile_ShouldHaveCorrectInitialNode()
+    public async Task GetAsync_WhenSagaFileInKeyFolder_HasInitialNode()
     {
-        var registry = FlowDefinitionRegistry.Create();
-        var filePath = GetTestDefinitionPath();
-
-        var result = await registry.LoadAsync(filePath);
+        var result = await GetSagaAsync();
 
         Assert.True(result.IsSuccess);
         var definition = result.Value!;
@@ -81,12 +94,9 @@ public class FlowDefinitionRegistryIntegrationTest
     }
 
     [Fact]
-    public async Task LoadAsync_WithValidJsonFile_ShouldHaveAllLinks()
+    public async Task GetAsync_WhenSagaFileInKeyFolder_HasAllLinks()
     {
-        var registry = FlowDefinitionRegistry.Create();
-        var filePath = GetTestDefinitionPath();
-
-        var result = await registry.LoadAsync(filePath);
+        var result = await GetSagaAsync();
 
         Assert.True(result.IsSuccess);
         var definition = result.Value!;
@@ -110,12 +120,9 @@ public class FlowDefinitionRegistryIntegrationTest
     }
 
     [Fact]
-    public async Task LoadAsync_WithValidJsonFile_ShouldHaveCorrectStructure()
+    public async Task GetAsync_WhenSagaFileInKeyFolder_HasExpectedStructure()
     {
-        var registry = FlowDefinitionRegistry.Create();
-        var filePath = GetTestDefinitionPath();
-
-        var loadResult = await registry.LoadAsync(filePath);
+        var loadResult = await GetSagaAsync();
         Assert.True(loadResult.IsSuccess);
 
         var loadedDefinition = loadResult.Value!;
@@ -147,71 +154,5 @@ public class FlowDefinitionRegistryIntegrationTest
         Assert.True(loadedDefinition.HasLink(confirmPaymentKey, "Failed"));
         Assert.True(loadedDefinition.HasLink(confirmPaymentKey, "Cancelled"));
         Assert.True(loadedDefinition.HasLink(cancelPaymentKey, "Done"));
-    }
-
-    [Fact]
-    public async Task GetAsync_AfterLoading_ShouldRetrieveFromCache()
-    {
-        var registry = FlowDefinitionRegistry.Create();
-        var filePath = GetTestDefinitionPath();
-
-        var loadResult = await registry.LoadAsync(filePath);
-        Assert.True(loadResult.IsSuccess);
-
-        var getResult = await registry.GetAsync("saga-pattern");
-        Assert.True(getResult.IsSuccess);
-        Assert.NotNull(getResult.Value);
-        Assert.Equal("saga-pattern", getResult.Value!.Key.Name);
-    }
-
-    [Fact]
-    public async Task GetAsync_WithVersion_ShouldRetrieveSpecificVersion()
-    {
-        var registry = FlowDefinitionRegistry.Create();
-        var filePath = GetTestDefinitionPath();
-
-        var loadResult = await registry.LoadAsync(filePath);
-        Assert.True(loadResult.IsSuccess);
-
-        var getResult = await registry.GetAsync("saga-pattern", 1);
-        Assert.True(getResult.IsSuccess);
-        Assert.NotNull(getResult.Value);
-        Assert.Equal(1, getResult.Value!.Version);
-    }
-
-    [Fact]
-    public async Task LoadAsync_WithInvalidFilePath_ShouldReturnFailure()
-    {
-        var registry = FlowDefinitionRegistry.Create();
-
-        var result = await registry.LoadAsync("non-existent-file.json");
-
-        Assert.True(result.IsFailure);
-        Assert.Null(result.Value);
-        Assert.NotNull(result.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task LoadAsync_WithInvalidJson_ShouldReturnFailure()
-    {
-        var registry = FlowDefinitionRegistry.Create();
-        var tempFile = Path.GetTempFileName();
-        
-        try
-        {
-            await File.WriteAllTextAsync(tempFile, "{ invalid json }");
-
-            var result = await registry.LoadAsync(tempFile);
-
-            Assert.True(result.IsFailure);
-            Assert.Null(result.Value);
-        }
-        finally
-        {
-            if (File.Exists(tempFile))
-            {
-                File.Delete(tempFile);
-            }
-        }
     }
 }

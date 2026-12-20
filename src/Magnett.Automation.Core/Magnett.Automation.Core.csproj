@@ -71,7 +71,8 @@ v.2.0.0 (Unreleased)
 - Fix: EventHandlerRegistry.CreateWithAutoDiscovery skips dynamic assemblies and ignores types that fail to load, instead of throwing a ReflectionTypeLoadException.
 - Breaking: FlowRunner.Create has a new overload that takes a start node key, and Machine.CreateAsync has a new overload that takes an initial state. A literal null as the second argument becomes ambiguous; name the parameter.
 - Breaking: FlowRunner.Start checks a pending pause request before each node. Its signature is unchanged; the behaviour changes only when a pause is pending.
-- Added: Flow.Create(Guid id, IFlowRunner runner) keeps the id it is given.</PackageReleaseNotes>
+- Added: Flow.Create(Guid id, IFlowRunner runner) keeps the id it is given.
+- Added: IFlowDefinitionRepository, InMemoryFlowDefinitionRepository, FileFlowDefinitionRepository, DefinitionNotFoundException, DefinitionAlreadyExistsException, and FlowDefinitionBuilder.Create(key, version) to build a definition with a chosen key and version.</PackageReleaseNotes>
         <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
     <PropertyGroup Label="Package">

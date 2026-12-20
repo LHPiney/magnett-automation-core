@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.WorkFlows.Definitions.Collections;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
@@ -8,6 +9,44 @@ namespace Magnett.Automation.Core.WorkFlows.Definitions.Serialization;
 
 internal static class FlowDefinitionModelMapper
 {
+    /// <summary>
+    /// Maps a definition to its JSON model. Nodes and links are sorted (ordinal) by key so the same
+    /// definition always produces the same model, and node types are stored as assembly-qualified names.
+    /// The JSON format has no scope field, so a key with a scope other than <c>default</c> is written as
+    /// <c>scope.name</c>; reading does not rebuild the scope.
+    /// </summary>
+    public static FlowDefinitionModel ToModel(FlowDefinition definition)
+    {
+        return new FlowDefinitionModel
+        {
+            Key         = definition.Key.Name,
+            Version     = definition.Version,
+            InitialNode = Encode(definition.InitialNode),
+            Nodes = definition.Nodes
+                .OrderBy(n => Encode(n.Key), StringComparer.Ordinal)
+                .Select(n => new NodeDefinitionModel
+                {
+                    Key      = Encode(n.Key),
+                    NodeType = n.NodeType.AssemblyQualifiedName ?? n.NodeType.FullName ?? n.NodeType.Name
+                })
+                .ToList(),
+            Links = definition.Links
+                .OrderBy(l => Encode(l.FromNodeKey) + "." + l.Code, StringComparer.Ordinal)
+                .Select(l => new NodeLinkModel
+                {
+                    FromNodeKey = Encode(l.FromNodeKey),
+                    ToNodeKey   = Encode(l.ToNodeKey),
+                    Code        = l.Code
+                })
+                .ToList()
+        };
+    }
+
+    private static string Encode(CommonNamedKey key)
+    {
+        return key.Scope == "default" ? key.Name : $"{key.Scope}.{key.Name}";
+    }
+
     public static IFlowDefinition ToFlowDefinition(FlowDefinitionModel model)
     {
         var key = CommonNamedKey.Create(model.Key);

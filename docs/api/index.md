@@ -263,6 +263,123 @@ public record ExitState : Enumeration
 }
 ```
 
+## Flow definitions
+
+### IFlowDefinitionRepository
+
+A store of flow definitions, addressed by key and version.
+
+```csharp
+public interface IFlowDefinitionRepository
+{
+    Task<Result<IFlowDefinition>> GetAsync(string key, int? version = null,
+        CancellationToken ct = default);
+    Task<Result> AddAsync(IFlowDefinition definition, CancellationToken ct = default);
+}
+```
+
+#### Methods
+
+- **GetAsync(key, version, ct)**: Reads a definition. With `version` null it returns the latest version, which is the highest stored version number.
+- **AddAsync(definition, ct)**: Stores a definition under its own key and version. It never replaces a stored definition. Of several concurrent adds of the same key and version, one succeeds and the others fail with `DefinitionAlreadyExistsException`.
+
+Both methods return a failed `Result` for expected failures, so the caller checks `IsFailure` and the `Exception` of the result. Only a null argument or an already cancelled token throws.
+
+#### Implementations
+
+- **InMemoryFlowDefinitionRepository**: Keeps definitions in memory. It is thread-safe and accepts any `IFlowDefinition`. Use it in tests and for development. It keeps the definition instance it was given, so do not keep modifying the builder after `AddAsync`: a later change would alter the stored version.
+- **FileFlowDefinitionRepository**: Keeps one JSON file per version. It only stores Core definitions. `new FileFlowDefinitionRepository(directory, validator)` takes the root folder and an optional `IFlowDefinitionValidator`. The constructor does not touch the file system; the folders are created on the first add.
+
+#### Keys and versions
+
+- A key has 1 to 100 ASCII letters, digits, `-`, `_` or `.`. It cannot start or end with `.`, and its first dot-separated part cannot be a reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, in any case). Keys are case-insensitive: `Order` and `order` are the same key.
+- A version is an integer greater than zero.
+- A stored key and version is immutable. To change a definition, add it under a new version number.
+- Versions do not have to be contiguous or added in order. The latest version is always the highest number.
+- An invalid key or version fails with `ArgumentException`, and nothing is created.
+
+#### File layout
+
+```text
+<directory>/
+  order/
+    1.json
+    3.json
+```
+
+The file for a version is `<directory>/<lower-case key>/<version>.json`. The JSON format has no scope field: a node key with a scope other than `default` is written as `scope.name`, and reading does not rebuild the scope. Node references in a file (initial node and link ends) must match a node key exactly, including case. The repository only reads files whose name is a plain version number, so `01.json`, `notes.txt` and the temporary and lock files are ignored. When the highest version file is corrupt, `GetAsync` for the latest version fails and does not fall back to a lower version.
+
+#### JSON format
+
+The file is the definition model that `JsonFlowDefinitionLoader` reads and writes. Nodes and links are written sorted by key. `nodeType` is the assembly-qualified name of the node type.
+
+```json
+{
+  "key": "order",
+  "version": 2,
+  "initialNode": "validate",
+  "nodes": [
+    { "key": "validate", "nodeType": "MyApp.ValidateOrder, MyApp" },
+    { "key": "ship", "nodeType": "MyApp.ShipOrder, MyApp" }
+  ],
+  "links": [
+    { "fromNodeKey": "validate", "toNodeKey": "ship", "code": "ok" }
+  ]
+}
+```
+
+The `key` and `version` in the file must match its path. A file written by hand is read as is, and the repository validates it on every read.
+
+#### Failures
+
+| Failure | Exception in `Result.Exception` | Repository | When |
+|---------|---------------------------------|------------|------|
+| Invalid input | `ArgumentException` | both | Unsafe key, or version zero or less |
+| Not found | `DefinitionNotFoundException` | both | The key or the version is not stored |
+| Already exists | `DefinitionAlreadyExistsException` | both | The key and version are already stored |
+| Not a Core definition | `NotSupportedException` | file | `AddAsync` of another `IFlowDefinition` |
+| Invalid definition | `InvalidFlowDefinitionSchemaException` | file | `AddAsync` of a definition that fails validation |
+| Corrupt file | `InvalidFlowDefinitionSchemaException` | file | Invalid JSON, unknown node type, or a file whose key or version does not match its path |
+| I/O failure | `IOException` or `UnauthorizedAccessException` | file | Any other file-system error, or a lock file that exists |
+
+`DefinitionNotFoundException` and `DefinitionAlreadyExistsException` expose `Key` and `Version`. Every failure message names the key, and the version when one is known.
+
+#### Lock file
+
+`AddAsync` writes the JSON to a temporary file and then publishes it while holding a lock file `<directory>/<lower-case key>/.<version>.lock`. This makes the add exclusive across threads and across processes that share a local folder. The repository removes its own lock when the add ends.
+
+A crash can leave a stale lock on Unix. A stale lock blocks only adding that version, which fails with an `IOException` that names the lock file. Delete the file by hand to unblock it. `GetAsync` ignores lock files, and other versions are not affected. Network file systems do not guarantee the exclusive create that the lock relies on, so they are not supported.
+
+### FlowDefinitionBuilder.Create(key, version)
+
+`FlowDefinitionBuilder.Create(string key, int version)` builds a definition with a chosen key and version. `Create()` without arguments is unchanged: the caller does not choose the key and version. The builder does not apply the safe-key rule: the repository rejects an unsafe key when the definition is added.
+
+```csharp
+IFlowDefinitionRepository repository = new FileFlowDefinitionRepository("definitions");
+
+var definition = FlowDefinitionBuilder
+    .Create("order", 2)
+    .WithInitialNode<ValidateOrder>("validate")
+        .OnExitCode("ok").GoTo("ship")
+        .Build()
+    .WithNode<ShipOrder>("ship")
+        .Build()
+    .BuildDefinition();
+
+var added = await repository.AddAsync(definition);
+if (added.IsFailure && added.Exception is DefinitionAlreadyExistsException)
+{
+    // Version 2 of "order" is already stored. Add the changes as version 3.
+}
+
+var latest = await repository.GetAsync("order");          // highest version
+var second = await repository.GetAsync("order", 2);       // a specific version
+if (second.IsFailure && second.Exception is DefinitionNotFoundException)
+{
+    // The key or the version is not stored.
+}
+```
+
 ## Context Management
 
 ### Context

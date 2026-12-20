@@ -34,7 +34,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
 
     private const string GetInstanceFailedMessage = "Failed to get flow instance";
 
-    private readonly IFlowDefinitionRegistry _definitionRegistry;
+    private readonly IFlowDefinitionRepository _definitions;
     private readonly IFlowInstanceRepository _repository;
     private readonly ILogger<FlowVault> _logger;
     private readonly TimeProvider _timeProvider;
@@ -43,7 +43,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
     /// <summary>
     /// Creates a vault.
     /// </summary>
-    /// <param name="definitionRegistry">Where definitions are published and read.</param>
+    /// <param name="definitions">Where definitions are added and read.</param>
     /// <param name="repository">Where instance records are stored.</param>
     /// <param name="keyProvider">Supplies the keys that encrypt the stored snapshots.</param>
     /// <param name="eventBus">Event bus for the vault events.</param>
@@ -52,14 +52,14 @@ public class FlowVault : EventEmitterEntity, IFlowVault
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <exception cref="PlatformNotSupportedException">The platform does not support AES-GCM.</exception>
     public FlowVault(
-        IFlowDefinitionRegistry definitionRegistry,
+        IFlowDefinitionRepository definitions,
         IFlowInstanceRepository repository,
         IKeyProvider keyProvider,
         IEventBus eventBus,
         ILogger<FlowVault> logger,
         TimeProvider? timeProvider = null) : base(eventBus)
     {
-        _definitionRegistry = definitionRegistry ?? throw new ArgumentNullException(nameof(definitionRegistry));
+        _definitions = definitions ?? throw new ArgumentNullException(nameof(definitions));
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         ArgumentNullException.ThrowIfNull(keyProvider);
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -81,7 +81,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
             return Result<IFlowDefinition>.Failure("Key cannot be null or empty");
         }
 
-        var result = await _definitionRegistry.GetAsync(key, version, ct);
+        var result = await _definitions.GetAsync(key, version, ct);
         
         if (result.IsSuccess)
         {
@@ -104,18 +104,18 @@ public class FlowVault : EventEmitterEntity, IFlowVault
             return Result<int>.Failure("Definition cannot be null");
         }
 
-        var registerResult = await _definitionRegistry.RegisterAsync(definition, ct);
-        if (registerResult.IsFailure)
+        var addResult = await _definitions.AddAsync(definition, ct);
+        if (addResult.IsFailure)
         {
             await EmitEventAsync(
                 FlowDefinitionPublishFailedEvent.Create(
                     definition.Key.Name,
                     definition.Version,
-                    registerResult.ErrorMessage ?? "Failed to publish definition",
-                    registerResult.Exception),
+                    addResult.ErrorMessage ?? "Failed to publish definition",
+                    addResult.Exception),
                 ct);
             
-            return Result<int>.Failure(registerResult.ErrorMessage ?? "Failed to publish definition", registerResult.Exception);
+            return Result<int>.Failure(addResult.ErrorMessage ?? "Failed to publish definition", addResult.Exception);
         }
 
         await EmitEventAsync(
@@ -143,7 +143,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
             return Result<FlowInstance>.Failure("Initial context cannot be null");
         }
 
-        var definitionResult = await _definitionRegistry.GetAsync(definitionKey, null, ct);
+        var definitionResult = await _definitions.GetAsync(definitionKey, null, ct);
         if (definitionResult.IsFailure)
         {
             return await FailCreationAsync(
@@ -527,7 +527,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
             return Result<IFlow>.Failure($"Snapshot of flow instance '{snapshot.InstanceId}' has no current node");
         }
 
-        var definitionResult = await _definitionRegistry.GetAsync(snapshot.DefinitionKey, snapshot.DefinitionVersion, ct);
+        var definitionResult = await _definitions.GetAsync(snapshot.DefinitionKey, snapshot.DefinitionVersion, ct);
         if (definitionResult.IsFailure)
         {
             return Result<IFlow>.Failure(definitionResult.ErrorMessage ?? "Failed to get definition", definitionResult.Exception);
@@ -619,9 +619,9 @@ public class FlowVault : EventEmitterEntity, IFlowVault
     }
 
     /// <summary>
-    /// Creates a vault. See <see cref="FlowVault(IFlowDefinitionRegistry, IFlowInstanceRepository, IKeyProvider, IEventBus, ILogger{FlowVault}, TimeProvider)"/>.
+    /// Creates a vault. See <see cref="FlowVault(IFlowDefinitionRepository, IFlowInstanceRepository, IKeyProvider, IEventBus, ILogger{FlowVault}, TimeProvider)"/>.
     /// </summary>
-    /// <param name="definitionRegistry">Where definitions are published and read.</param>
+    /// <param name="definitions">Where definitions are added and read.</param>
     /// <param name="repository">Where instance records are stored. Pass <c>InMemoryFlowRepository.Create()</c> for tests.</param>
     /// <param name="keyProvider">Supplies the keys that encrypt the stored snapshots.</param>
     /// <param name="eventBus">Event bus for the vault events.</param>
@@ -629,13 +629,13 @@ public class FlowVault : EventEmitterEntity, IFlowVault
     /// <param name="timeProvider">Clock, or null to use <see cref="TimeProvider.System"/>.</param>
     /// <returns>A new vault.</returns>
     public static FlowVault Create(
-        IFlowDefinitionRegistry definitionRegistry,
+        IFlowDefinitionRepository definitions,
         IFlowInstanceRepository repository,
         IKeyProvider keyProvider,
         IEventBus eventBus,
         ILogger<FlowVault> logger,
         TimeProvider? timeProvider = null)
     {
-        return new FlowVault(definitionRegistry, repository, keyProvider, eventBus, logger, timeProvider);
+        return new FlowVault(definitions, repository, keyProvider, eventBus, logger, timeProvider);
     }
 }
