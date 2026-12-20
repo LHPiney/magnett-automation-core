@@ -2,7 +2,7 @@
 id: 003.4
 parent: 003
 depends-on: [003.3]
-status: reviewed         # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: approved         # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -674,3 +674,4 @@ Not tested, with the reason:
   case-insensitive reserved names (`com1`, `nul.txt`); long paths are I/O
   failures; `ArgumentException` failures versus thrown null arguments (DEC-2);
   loader failure tests in the integration project; PR note on moved tests.
+- 2026-12-20: approved by the maintainer.
