@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Magnett.Automation.Server.Models.Storage;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Paging;
 
 /// <summary>
 /// One page of the transitions of a flow instance, in revision order.

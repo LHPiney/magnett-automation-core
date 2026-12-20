@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Magnett.Automation.Server.Models.Vault;
 
-namespace Magnett.Automation.Server;
+namespace Magnett.Automation.Server.Paging;
 
 /// <summary>
 /// One page of the state history of a flow instance, in revision order.

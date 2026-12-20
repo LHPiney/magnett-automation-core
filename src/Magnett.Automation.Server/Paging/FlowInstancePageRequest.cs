@@ -1,6 +1,6 @@
 using System;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Paging;
 
 /// <summary>
 /// Request for one page of results.

@@ -1,8 +1,8 @@
 using System;
-using Magnett.Automation.Server.Repositories;
+using Magnett.Automation.Server.Paging;
 using Xunit;
 
-namespace Magnett.Automation.Server.UnitTest.Repositories;
+namespace Magnett.Automation.Server.UnitTest.Paging;
 
 public class FlowInstancePageRequestTest
 {

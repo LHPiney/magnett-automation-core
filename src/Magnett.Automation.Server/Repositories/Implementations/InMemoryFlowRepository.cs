@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Server.Models.Storage;
 using Magnett.Automation.Server.Models.Vault;
+using Magnett.Automation.Server.Paging;
 
 namespace Magnett.Automation.Server.Repositories.Implementations;
 
