@@ -167,8 +167,8 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
         Assert.True(result.IsFailure);
         var exception = Assert.IsType<InvalidFlowDefinitionSchemaException>(result.Exception);
         Assert.NotNull(exception.InnerException);
-        Assert.Contains("order", result.ErrorMessage);
-        Assert.Contains("1", result.ErrorMessage);
+        Assert.Contains("'order'", result.ErrorMessage);
+        Assert.Contains("version 1 ", result.ErrorMessage);
     }
 
     [Theory]
@@ -184,7 +184,8 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
         Assert.True(result.IsFailure);
         var exception = Assert.IsType<InvalidFlowDefinitionSchemaException>(result.Exception);
         Assert.Null(exception.InnerException);
-        Assert.Contains("order", result.ErrorMessage);
+        Assert.Contains("'order'", result.ErrorMessage);
+        Assert.Contains("version 1 ", result.ErrorMessage);
     }
 
     [Fact]
@@ -242,6 +243,7 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
         Assert.Equal("alpha", stored.InitialNode.Name);
         Assert.Equal(typeof(NodeFake), stored.GetNode("zeta").NodeType);
         Assert.Equal(typeof(NestedNode), stored.GetNode("alpha").NodeType);
+        Assert.Equal(typeof(NodeFake), stored.GetNode("Mid").NodeType);
         Assert.True(stored.HasNode("Mid"));
         Assert.True(stored.HasLink("zeta", "ok"));
         Assert.True(stored.HasLink("alpha", "ok"));
@@ -310,12 +312,29 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
         Assert.Equal($"start-{winner.Index}", storedDefinition.InitialNode.Name);
     }
 
-    [Fact]
-    public async Task AddAsync_WhenKeyIsUnsafe_CreatesNoFolderOrFile()
+    [Theory]
+    [MemberData(nameof(UnsafeKeys))]
+    public async Task AddAsync_WhenKeyIsUnsafe_CreatesNoFolderOrFile(string key)
     {
         var repository = CreateRepository();
 
-        var result = await repository.AddAsync(Build("a/b", 1));
+        var result = await repository.AddAsync(Build(key, 1));
+
+        Assert.IsAssignableFrom<ArgumentException>(result.Exception);
+        Assert.False(Directory.Exists(_directory));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task AddAsync_WhenVersionIsZeroOrLess_CreatesNoFolderOrFile(int version)
+    {
+        var repository = CreateRepository();
+        var nodes = NodeDefinitionList.Create();
+        nodes.Add("start", NodeDefinition.Create<NodeFake>("start"));
+        var definition = FlowDefinition.Create("order", version, "start", nodes, NodeLinkList.Create());
+
+        var result = await repository.AddAsync(definition);
 
         Assert.IsAssignableFrom<ArgumentException>(result.Exception);
         Assert.False(Directory.Exists(_directory));

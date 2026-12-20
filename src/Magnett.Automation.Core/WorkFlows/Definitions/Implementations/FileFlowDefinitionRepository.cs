@@ -66,10 +66,11 @@ public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
         }
 
         var keyFolder = KeyFolder(key);
+        var wanted    = version;
 
         try
         {
-            var wanted = version ?? FindLatestVersion(keyFolder);
+            wanted ??= FindLatestVersion(keyFolder);
             if (wanted == null)
             {
                 return NotFound(key, version);
@@ -91,8 +92,11 @@ public sealed class FileFlowDefinitionRepository : IFlowDefinitionRepository
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Result<IFlowDefinition>.Failure(
-                $"Flow definition '{key}' could not be read: {ex.Message}", ex);
+            var subject = wanted == null
+                ? $"Flow definition '{key}'"
+                : $"Flow definition '{key}' version {wanted.Value.ToString(CultureInfo.InvariantCulture)}";
+
+            return Result<IFlowDefinition>.Failure($"{subject} could not be read: {ex.Message}", ex);
         }
     }
 
