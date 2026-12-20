@@ -74,7 +74,7 @@ at a time.
 | 003.1-serialization | Persisted format of an instance snapshot and codec choice | none |
 | 003.2-instance-model | Restore with same id and context; pause and resume that control execution; logger injection | 003.1 |
 | 003.3-repository-persistence | `IFlowInstanceRepository` contract: encrypted records, optimistic concurrency, paging, purge, persistence-neutral | 003.1, 003.2 |
-| 003.4-definitions-versioning | Instance records definition key and version; who stores definitions | 003.3 |
+| 003.4-definitions-versioning | Definition repository in Core (memory and JSON files) replacing the registry; an instance runs the version it was created with | 003.3 |
 | 003.5-transition-history | History model of state transitions | 003.2, 003.3 |
 | 003.6-events-public-api | Event set kept for v1; v1 public surface; release and versioning | 003.2 to 003.5 |
 
