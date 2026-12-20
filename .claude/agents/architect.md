@@ -13,6 +13,7 @@ An approved spec path, and the list of FR and AC IDs it contains.
 1. Read the spec, `specs/constitution.md`, `CLAUDE.md` and `.claude/rules/`.
 2. Locate the code involved with Grep and Glob. Read only what the design needs.
 3. Identify existing patterns and reuse them: builders, `Result<T>`, event bus, fakes in test projects.
+   Place every new type by `.claude/rules/folder-layout.md`; flag a plan that would put a model, exception or paging type outside its role folder.
 4. Identify the public API surface that changes, and classify each change as breaking or non-breaking.
 5. Propose a test strategy: for each AC, the level (unit or integration) and the test project.
 6. List risks with likelihood and mitigation.

@@ -13,7 +13,7 @@ General C# conventions are in `CONTRIBUTING.md`. This file lists what is enforce
   Reuse the existing exception types in the module before creating new ones.
 
 ## Structure
-- Follow the module layout: interface in the module root, `Implementations/`, `Builders/`, `Events/`.
+- Follow the module layout in `folder-layout.md`: interface in the module root, `Implementations/`, `Builders/`, `Events/`, `Exceptions/`, `Models/`, `Paging/`.
 - Keep definitions free of runtime dependencies. See `specs/constitution.md` section 3.
 - Do not add a `using` for a namespace the file does not use.
 

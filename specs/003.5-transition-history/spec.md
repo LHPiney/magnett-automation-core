@@ -19,6 +19,9 @@ way to read them, so a SaaS back end cannot show the history of one instance
 - A paged read of the transition history of one instance through `IFlowVault`.
 - Paging of `IFlowInstanceRepository.GetTransitionsAsync`, which 003.3 defined
   as one whole list (OQ-B).
+- The folder layout of the Server: models, paging types and exceptions leave
+  `Repositories/` and the root for folders of their own, and namespaces follow
+  folders (FR-007). Requested by the maintainer on 2026-12-20.
 - Docs and tests for the history, including how it behaves across create,
   restore, save and purge.
 
@@ -27,6 +30,7 @@ way to read them, so a SaaS back end cannot show the history of one instance
 - Event bus delivery to external systems.
 - Reporting or dashboards.
 - Reading the history of several instances in one call.
+- The folder layout of Core (`WorkFlows/Definitions` and others). It gets its own spec.
 - Audit data such as a reason or an actor (OQ-A). It gets its own spec if needed.
 
 ## User stories
@@ -69,6 +73,23 @@ way to read them, so a SaaS back end cannot show the history of one instance
 - FR-006: the history read never opens the snapshot. The vault reads only the
   transitions, so the history stays readable for a purged instance and for an
   instance whose snapshot cannot be decrypted.
+
+- FR-007: the Server types move to folders by role, and each namespace equals
+  its folder path. No type changes behaviour, name or members. Target layout:
+  - `Models/Vault/`: `FlowState`, `FlowInstance`, `FlowInstanceSummary`,
+    `FlowInstanceHistoryEntry`. These are what a vault caller sees.
+  - `Models/Storage/`: `FlowInstanceRecord`, `FlowInstanceTransition`. These are
+    what an implementer of `IFlowInstanceRepository` sees.
+  - `Paging/`: `FlowInstancePageRequest`, `FlowInstancePage`,
+    `FlowInstanceTransitionPage`, `FlowInstanceHistoryPage`.
+  - `Exceptions/`: `FlowInstanceConflictException`,
+    `FlowInstanceNotFoundException`, `FlowSnapshotException`.
+  - `Repositories/` keeps `IFlowInstanceRepository` and `Implementations/`;
+    `Snapshots/`, `Events/`, `Builders/` and `Implementations/` stay as they are.
+  - Unit tests mirror the new folders (`.claude/rules/testing.md`).
+  - The layout becomes the repository standard in `.claude/rules/folder-layout.md`,
+    which the `architect` and `code-reviewer` agents and the planning skill apply
+    to new code.
 
 ## Acceptance criteria
 Time is read from a controlled `TimeProvider` (003.3 DEC-8).
@@ -114,6 +135,11 @@ Time is read from a controlled `TimeProvider` (003.3 DEC-8).
   stored snapshot is corrupt, when the history of each is read, then both
   succeed with their entries and no `FlowSnapshotException` occurs.
 
+- AC-015 (FR-007): Given the move, when the solution is built and the whole
+  suite runs, then it passes with every assertion unchanged, and every Server
+  type sits in the folder of the layout above with a namespace equal to that
+  folder path. (manual check for the namespaces: a command listed in the tasks)
+
 A page size outside 1 to 500 is rejected by the `FlowInstancePageRequest`
 constructor (003.3 AC-008). It is not an acceptance criterion of this spec.
 
@@ -131,6 +157,11 @@ Two breaking changes, classified separately (`.claude/rules/public-api-changes.m
 Both land in the Server 1.0.0 entry, which is unreleased (parent D-1), so no
 published API breaks. The entry in `RELEASE-NOTES.MD` and `PackageReleaseNotes`
 is written in 003.6.
+
+- (c) FR-007 changes the namespace of 14 public types (list in the plan).
+  Breaking for every caller and implementer. Migration hint: update the `using`
+  directives; the old and new names map one to one by folder. The Server is
+  unreleased and the maintainer states that nobody uses it yet.
 
 New public types: the read model of a history entry and its page type (names
 decided in the plan; the page mirrors `FlowInstancePage`, entries and
@@ -193,6 +224,13 @@ read through pages; none is weakened or removed.
 - 2026-12-20: edge case on an empty page reworded during T-002. It cannot be
   reached with a cursor the repository issued, so it is a design guarantee and
   not an acceptance criterion; no AC changes.
+- 2026-12-20: scope change requested by the maintainer: the folder layout of the
+  Server moves into this spec (FR-007, AC-015, API impact (c)), because the
+  models, paging types and exceptions are mixed under `Repositories/` and the
+  root. The two model groups get a subfolder each (`Models/Vault`,
+  `Models/Storage`); the folder names are a design decision of this change.
+  The layout is also written as a shared rule (`.claude/rules/folder-layout.md`).
+  Approved by the maintainer on 2026-12-20.
 
 ## Exceptions to the constitution
 - None
