@@ -384,6 +384,40 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
     }
 
     [Fact]
+    public async Task AddAsync_WhenNodesShareANameInDifferentScopes_StoresThemAndTheyReadBack()
+    {
+        var nodes = NodeDefinitionList.Create();
+        var first = CommonNamedKey.Create("start", "a");
+        var second = CommonNamedKey.Create("start", "b");
+        nodes.Add(first, NodeDefinition.Create<NodeFake>(first));
+        nodes.Add(second, NodeDefinition.Create<NodeFake>(second));
+        var repository = CreateRepository();
+
+        var added = await repository.AddAsync(FlowDefinition.Create("order", 1, first, nodes, NodeLinkList.Create()));
+        var read = await repository.GetAsync("order", 1);
+
+        Assert.True(added.IsSuccess);
+        Assert.True(read.IsSuccess);
+        var definition = Assert.IsAssignableFrom<IFlowDefinition>(read.Value);
+        Assert.Equal("a.start", definition.InitialNode.Name);
+        Assert.Equal(typeof(NodeFake), definition.GetNode("b.start").NodeType);
+    }
+
+    [Theory]
+    [InlineData("{\"key\":\"order\",\"version\":1,\"initialNode\":\"Start\",\"nodes\":[{\"key\":\"start\",\"nodeType\":\"NODE\"}],\"links\":[]}")]
+    [InlineData("{\"key\":\"order\",\"version\":1,\"initialNode\":\"start\",\"nodes\":[{\"key\":\"start\",\"nodeType\":\"NODE\"}],\"links\":[{\"fromNodeKey\":\"Start\",\"toNodeKey\":\"start\",\"code\":\"ok\"}]}")]
+    [InlineData("{\"key\":\"order\",\"version\":1,\"initialNode\":\"start\",\"nodes\":[{\"key\":\"start\",\"nodeType\":\"NODE\"}],\"links\":[{\"fromNodeKey\":\"start\",\"toNodeKey\":\"START\",\"code\":\"ok\"}]}")]
+    public async Task GetAsync_WhenReferenceDiffersFromNodeKeyOnlyByCase_FailsWithInvalidSchema(string template)
+    {
+        WriteFile("order", "1.json", template.Replace("NODE", typeof(NodeFake).AssemblyQualifiedName));
+        var repository = CreateRepository();
+
+        var result = await repository.GetAsync("order", 1);
+
+        Assert.IsType<InvalidFlowDefinitionSchemaException>(result.Exception);
+    }
+
+    [Fact]
     public async Task AddAsync_WhenDefinitionIsNotCore_FailsWithNotSupportedException()
     {
         var repository = CreateRepository();

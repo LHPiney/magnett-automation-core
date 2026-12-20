@@ -307,7 +307,7 @@ Both methods return a failed `Result` for expected failures, so the caller check
     3.json
 ```
 
-The file for a version is `<directory>/<lower-case key>/<version>.json`. The repository only reads files whose name is a plain version number, so `01.json`, `notes.txt` and the temporary and lock files are ignored. When the highest version file is corrupt, `GetAsync` for the latest version fails and does not fall back to a lower version.
+The file for a version is `<directory>/<lower-case key>/<version>.json`. The JSON format has no scope field: a node key with a scope other than `default` is written as `scope.name`, and reading does not rebuild the scope. Node references in a file (initial node and link ends) must match a node key exactly, including case. The repository only reads files whose name is a plain version number, so `01.json`, `notes.txt` and the temporary and lock files are ignored. When the highest version file is corrupt, `GetAsync` for the latest version fails and does not fall back to a lower version.
 
 #### JSON format
 

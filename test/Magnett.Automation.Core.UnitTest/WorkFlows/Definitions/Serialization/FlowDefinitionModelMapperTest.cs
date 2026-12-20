@@ -1,4 +1,5 @@
 using System.Linq;
+using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.UnitTest.WorkFlows.Fakes;
 using Magnett.Automation.Core.WorkFlows.Definitions.Collections;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
@@ -61,5 +62,27 @@ public class FlowDefinitionModelMapperTest
         Assert.Equal(typeof(NodeFake), restored.GetNode("zeta").NodeType);
         Assert.True(restored.HasLink("zeta", "ok"));
         Assert.True(restored.HasLink("alpha", "ok"));
+    }
+
+    [Fact]
+    public void ToModel_WhenKeysHaveAScope_PrefixesThemWithTheScopeAndKeepsDefaultScopeKeysPlain()
+    {
+        var nodes = NodeDefinitionList.Create();
+        var scopedStart = CommonNamedKey.Create("start", "a");
+        var otherStart = CommonNamedKey.Create("start", "b");
+        var end = CommonNamedKey.Create("end");
+        nodes.Add(scopedStart, NodeDefinition.Create<NodeFake>(scopedStart));
+        nodes.Add(otherStart, NodeDefinition.Create<NodeFake>(otherStart));
+        nodes.Add(end, NodeDefinition.Create<NodeFake>(end));
+        var links = NodeLinkList.Create();
+        var link = NodeLink.Create(scopedStart, end, "ok");
+        links.Add(link.Key, link);
+
+        var model = FlowDefinitionModelMapper.ToModel(FlowDefinition.Create("order", 1, scopedStart, nodes, links));
+
+        Assert.Equal("a.start", model.InitialNode);
+        Assert.Equal(new[] { "a.start", "b.start", "end" }, model.Nodes.Select(n => n.Key));
+        Assert.Equal("a.start", Assert.Single(model.Links).FromNodeKey);
+        Assert.Equal("end", model.Links[0].ToNodeKey);
     }
 }

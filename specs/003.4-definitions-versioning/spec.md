@@ -734,3 +734,12 @@ Not tested, with the reason:
   are withdrawn, as the premise was wrong. Approved by
   the maintainer.
 - 2026-12-20: implemented in PR #54. Every acceptance criterion (AC-001 to AC-025) maps to a test; one contract suite runs on the in-memory and the file repository. Open verifications: Windows, Linux and cross-process behaviour of the lock file are not exercised (macOS only locally; CI runs on ubuntu-latest); the in-memory repository keeps the definition instance it was given (documented in `docs/api/index.md`); Server release notes are written in 003.6 (D-1).
+- 2026-12-20: Copilot review on PR #54, decided by the maintainer. (1) The JSON
+  format has no scope field, so the file repository writes a node key, the
+  initial node and link endpoints with a scope other than `default` as
+  `scope.name`; reading does not rebuild the scope (the reloaded key is the name
+  `scope.name` in the default scope). Nodes with the same name in different
+  scopes no longer collide. (2) `FlowDefinitionValidator.ValidateReferences`
+  compares node references with ordinal equality, as the runtime does, instead of
+  ignoring case; a file whose references differ from a node key only by case is
+  now invalid. The validator has never been released, so no breaking entry.

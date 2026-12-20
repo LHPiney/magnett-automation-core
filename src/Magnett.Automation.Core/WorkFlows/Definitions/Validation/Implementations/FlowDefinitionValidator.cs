@@ -93,9 +93,9 @@ public class FlowDefinitionValidator : IFlowDefinitionValidator
             return Result.Failure("Model cannot be null");
         }
 
-        var nodeKeys = model.Nodes.Select(n => n.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var nodeKeys = model.Nodes.Select(n => n.Key).ToHashSet(StringComparer.Ordinal);
 
-        if (!nodeKeys.Contains(model.InitialNode, StringComparer.OrdinalIgnoreCase))
+        if (!nodeKeys.Contains(model.InitialNode, StringComparer.Ordinal))
         {
             var ex = new InvalidNodeReferenceException(
                 model.InitialNode, 
@@ -105,7 +105,7 @@ public class FlowDefinitionValidator : IFlowDefinitionValidator
 
         foreach (var link in model.Links)
         {
-            if (!nodeKeys.Contains(link.FromNodeKey, StringComparer.OrdinalIgnoreCase))
+            if (!nodeKeys.Contains(link.FromNodeKey, StringComparer.Ordinal))
             {
                 var ex = new InvalidLinkException(
                     link.FromNodeKey, 
@@ -115,7 +115,7 @@ public class FlowDefinitionValidator : IFlowDefinitionValidator
                 return Result.Failure(ex.Message, ex);
             }
 
-            if (!nodeKeys.Contains(link.ToNodeKey, StringComparer.OrdinalIgnoreCase))
+            if (!nodeKeys.Contains(link.ToNodeKey, StringComparer.Ordinal))
             {
                 var ex = new InvalidLinkException(
                     link.FromNodeKey, 
