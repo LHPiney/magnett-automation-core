@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Snapshots;
 using Magnett.Automation.Server.UnitTest.Snapshots.Fakes;
 using Xunit;
@@ -15,7 +16,7 @@ public class FlowSnapshotFormatTest
         IFlowSnapshotFormat format = new FakeFlowSnapshotFormat();
         var snapshot = new FlowSnapshot(
             Guid.Parse("2f6c0000-0000-0000-0000-000000000001"),
-            Magnett.Automation.Server.FlowState.Running,
+            Magnett.Automation.Server.Models.Vault.FlowState.Running,
             "wait-manager",
             "order-approval",
             3,

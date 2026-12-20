@@ -8,6 +8,8 @@ using Magnett.Automation.Core.WorkFlows.Definitions.Builders;
 using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
 using Magnett.Automation.Server.Events;
 using Magnett.Automation.Server.Implementations;
+using Magnett.Automation.Server.Models.Vault;
+using Magnett.Automation.Server.Paging;
 using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Repositories.Implementations;
 using Magnett.Automation.Server.UnitTest.Fakes;

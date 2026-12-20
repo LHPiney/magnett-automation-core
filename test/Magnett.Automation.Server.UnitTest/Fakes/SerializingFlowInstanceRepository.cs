@@ -7,6 +7,10 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Exceptions;
+using Magnett.Automation.Server.Models.Storage;
+using Magnett.Automation.Server.Models.Vault;
+using Magnett.Automation.Server.Paging;
 using Magnett.Automation.Server.Repositories;
 
 namespace Magnett.Automation.Server.UnitTest.Fakes;
@@ -19,7 +23,10 @@ namespace Magnett.Automation.Server.UnitTest.Fakes;
 public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
 {
     private const string CursorPrefix = "ser:";
+    private const string HistoryCursorTag = "ser:h:";
 
+    // Makes history cursors unique per repository, so one repository never accepts the cursor of another.
+    private readonly string _historyCursorPrefix = $"{HistoryCursorTag}{Guid.NewGuid():N}:";
     private readonly object _sync = new();
     private readonly Dictionary<string, string> _records = new();
     private readonly Dictionary<string, List<string>> _transitions = new();
@@ -164,18 +171,57 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
         return Task.FromResult(Result<FlowInstancePage>.Success(new FlowInstancePage(summaries, next)));
     }
 
-    public Task<Result<IReadOnlyList<FlowInstanceTransition>>> GetTransitionsAsync(Guid id, CancellationToken ct)
+    public Task<Result<FlowInstanceTransitionPage>> GetTransitionsAsync(
+        Guid id,
+        FlowInstancePageRequest request,
+        CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         lock (_sync)
         {
             if (!_transitions.TryGetValue(KeyOf(id), out var rows))
             {
-                return Task.FromResult(NotFound<IReadOnlyList<FlowInstanceTransition>>(id));
+                return Task.FromResult(NotFound<FlowInstanceTransitionPage>(id));
             }
 
-            IReadOnlyList<FlowInstanceTransition> transitions = rows.Select(TransitionFrom).ToList();
-            return Task.FromResult(Result<IReadOnlyList<FlowInstanceTransition>>.Success(transitions));
+            long lastRevision = 0;
+            if (request.Cursor is not null && !TryParseHistoryCursor(request.Cursor, id, out lastRevision))
+            {
+                var exception = new ArgumentException("Unknown cursor.");
+                return Task.FromResult(Result<FlowInstanceTransitionPage>.Failure(exception.Message, exception));
+            }
+
+            var window = rows
+                .Select(TransitionFrom)
+                .Where(transition => transition.Revision > lastRevision)
+                .OrderBy(transition => transition.Revision)
+                .Take(request.PageSize + 1)
+                .ToList();
+            var entries = window.Take(request.PageSize).ToList();
+            string? next = null;
+            if (window.Count > request.PageSize)
+            {
+                next = $"{_historyCursorPrefix}{KeyOf(id)}/{entries[^1].Revision.ToString(CultureInfo.InvariantCulture)}";
+                _issuedCursors.Add(next);
+            }
+
+            return Task.FromResult(Result<FlowInstanceTransitionPage>.Success(new FlowInstanceTransitionPage(entries, next)));
         }
+    }
+
+    private bool TryParseHistoryCursor(string cursor, Guid id, out long lastRevision)
+    {
+        lastRevision = 0;
+        if (!_issuedCursors.Contains(cursor) || !cursor.StartsWith(_historyCursorPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var parts = cursor[_historyCursorPrefix.Length..].Split('/');
+        return parts.Length == 2
+               && parts[0] == KeyOf(id)
+               && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out lastRevision);
     }
 
     private bool TryGetWritable(

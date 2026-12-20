@@ -6,6 +6,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Exceptions;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Snapshots;
 using Magnett.Automation.Server.Snapshots.Implementations;
 using Magnett.Automation.Server.UnitTest.Snapshots.Fakes;
@@ -436,7 +438,7 @@ public class JsonFlowSnapshotFormatTest
         Assert.True(read.IsSuccess);
         var snapshot = read.Value!;
         Assert.Equal(Guid.Parse("2f6c0000-0000-0000-0000-000000000001"), snapshot.InstanceId);
-        Assert.Equal(Magnett.Automation.Server.FlowState.Running, snapshot.State);
+        Assert.Equal(Magnett.Automation.Server.Models.Vault.FlowState.Running, snapshot.State);
         Assert.Equal("wait-manager", snapshot.CurrentNode);
         Assert.Equal("order-approval", snapshot.DefinitionKey);
         Assert.Equal(3, snapshot.DefinitionVersion);

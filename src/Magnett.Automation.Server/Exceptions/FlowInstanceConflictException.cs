@@ -1,6 +1,6 @@
 using System;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Exceptions;
 
 /// <summary>
 /// A write was refused because the stored record does not allow it: the revision is

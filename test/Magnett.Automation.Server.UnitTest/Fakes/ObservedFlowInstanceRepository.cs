@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Models.Storage;
+using Magnett.Automation.Server.Models.Vault;
+using Magnett.Automation.Server.Paging;
 using Magnett.Automation.Server.Repositories;
 
 namespace Magnett.Automation.Server.UnitTest.Fakes;
@@ -92,10 +95,13 @@ public sealed class ObservedFlowInstanceRepository(IFlowInstanceRepository inner
         return inner.ListByStateAsync(state, request, ct);
     }
 
-    public Task<Result<IReadOnlyList<FlowInstanceTransition>>> GetTransitionsAsync(Guid id, CancellationToken ct)
+    public Task<Result<FlowInstanceTransitionPage>> GetTransitionsAsync(
+        Guid id,
+        FlowInstancePageRequest request,
+        CancellationToken ct)
     {
         Calls.Add(nameof(GetTransitionsAsync));
-        return inner.GetTransitionsAsync(id, ct);
+        return inner.GetTransitionsAsync(id, request, ct);
     }
 
     private void Observe(FlowInstanceRecord record)

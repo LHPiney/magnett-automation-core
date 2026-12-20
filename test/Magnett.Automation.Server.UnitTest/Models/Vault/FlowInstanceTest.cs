@@ -1,9 +1,10 @@
 using System;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
+using Magnett.Automation.Server.Models.Vault;
 using Moq;
 using Xunit;
 
-namespace Magnett.Automation.Server.UnitTest;
+namespace Magnett.Automation.Server.UnitTest.Models.Vault;
 
 public class FlowInstanceTest
 {

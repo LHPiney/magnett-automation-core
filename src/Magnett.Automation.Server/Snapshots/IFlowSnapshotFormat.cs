@@ -1,5 +1,6 @@
 using System;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Exceptions;
 
 namespace Magnett.Automation.Server.Snapshots;
 

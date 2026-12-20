@@ -5,7 +5,9 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
-using Magnett.Automation.Server.Repositories;
+using Magnett.Automation.Server.Exceptions;
+using Magnett.Automation.Server.Models.Vault;
+using Magnett.Automation.Server.Paging;
 using Magnett.Automation.Server.Snapshots;
 
 namespace Magnett.Automation.Server;
@@ -83,6 +85,23 @@ public interface IFlowVault
     /// <param name="ct">Cancellation token.</param>
     /// <returns>One page of summaries, or a failure.</returns>
     Task<Result<FlowInstancePage>> ListInstancesAsync(FlowState state, FlowInstancePageRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// Gets the state history of an instance, page by page, in revision order. It works for an instance in
+    /// any state, purged or not, and never opens its snapshot, so a purged or unreadable snapshot does not
+    /// affect it. Nothing is thrown: when the instance is not stored the result fails and carries a
+    /// <see cref="FlowInstanceNotFoundException"/>, which takes precedence over the cursor, and when the cursor
+    /// was not produced for this instance it fails and carries an <see cref="ArgumentException"/>. It sends no
+    /// event.
+    /// </summary>
+    /// <remarks>
+    /// Breaking change for implementers of <see cref="IFlowVault"/>. Migration: implement the member.
+    /// </remarks>
+    /// <param name="id">Identifier of the instance.</param>
+    /// <param name="request">Page size and cursor.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>One page of history entries, or a failure.</returns>
+    Task<Result<FlowInstanceHistoryPage>> GetInstanceHistoryAsync(Guid id, FlowInstancePageRequest request, CancellationToken ct);
 
     /// <summary>
     /// Stores the flow and moves its stored state to <paramref name="state"/> in one write. The instance must

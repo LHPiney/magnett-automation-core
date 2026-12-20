@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
+using Magnett.Automation.Server.Exceptions;
+using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Snapshots;
 
 namespace Magnett.Automation.Server.Builders;

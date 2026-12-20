@@ -1,9 +1,9 @@
 using System;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Paging;
 
 /// <summary>
-/// Request for one page of instance summaries.
+/// Request for one page of results.
 /// </summary>
 public sealed class FlowInstancePageRequest
 {
@@ -13,7 +13,7 @@ public sealed class FlowInstancePageRequest
     /// <summary>
     /// Creates a page request.
     /// </summary>
-    /// <param name="pageSize">Maximum number of summaries in the page, from 1 to 500.</param>
+    /// <param name="pageSize">Maximum number of entries in the page, from 1 to 500.</param>
     /// <param name="cursor">Cursor returned by the previous page, or null for the first page.</param>
     /// <exception cref="ArgumentOutOfRangeException">The page size is outside 1 to 500.</exception>
     public FlowInstancePageRequest(int pageSize, string? cursor = null)
@@ -29,7 +29,7 @@ public sealed class FlowInstancePageRequest
     }
 
     /// <summary>
-    /// Maximum number of summaries in the page.
+    /// Maximum number of entries in the page.
     /// </summary>
     public int PageSize { get; }
 

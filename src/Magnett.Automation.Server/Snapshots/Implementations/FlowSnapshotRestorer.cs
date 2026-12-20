@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Snapshots;
 
 namespace Magnett.Automation.Server.Snapshots.Implementations;

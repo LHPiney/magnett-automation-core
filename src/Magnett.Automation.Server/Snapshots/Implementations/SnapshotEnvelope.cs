@@ -1,6 +1,7 @@
 using System;
 using System.Security.Cryptography;
 using System.Text;
+using Magnett.Automation.Server.Exceptions;
 
 namespace Magnett.Automation.Server.Snapshots.Implementations;
 

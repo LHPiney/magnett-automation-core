@@ -1,6 +1,6 @@
 using System;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Models.Vault;
 
 /// <summary>
 /// Header of a stored flow instance, without its payload.

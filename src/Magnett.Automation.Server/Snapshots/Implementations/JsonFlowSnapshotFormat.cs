@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Exceptions;
+using Magnett.Automation.Server.Models.Vault;
 
 namespace Magnett.Automation.Server.Snapshots.Implementations;
 

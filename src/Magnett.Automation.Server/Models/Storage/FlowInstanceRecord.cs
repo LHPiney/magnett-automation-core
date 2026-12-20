@@ -1,6 +1,7 @@
 using System;
+using Magnett.Automation.Server.Models.Vault;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Models.Storage;
 
 /// <summary>
 /// Stored form of one flow instance: its header and its encrypted payload.

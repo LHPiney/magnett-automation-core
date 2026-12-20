@@ -473,6 +473,9 @@ entry is written in 003.6, as the parent decided. Core does not change.
   event is deferred to 003.6 (Out of scope).
 
 ## Changelog
+- 2026-12-20: 003.5 pages `GetTransitionsAsync` (it takes a `FlowInstancePageRequest`
+  and returns a page of transitions instead of the whole list). DEC-12 and AC-019,
+  AC-024 are read with that change; see 003.5 FR-001.
 - 2026-12-13: implemented in PR #53. Every acceptance criterion (AC-001a to
   AC-026) maps to a test; the repository contract suite runs on the in-memory
   repository and on a serializing fake. Server line coverage is 95.0%. Open

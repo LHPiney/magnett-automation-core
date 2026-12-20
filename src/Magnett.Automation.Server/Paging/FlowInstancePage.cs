@@ -1,6 +1,7 @@
 using System.Collections.Generic;
+using Magnett.Automation.Server.Models.Vault;
 
-namespace Magnett.Automation.Server.Repositories;
+namespace Magnett.Automation.Server.Paging;
 
 /// <summary>
 /// One page of instance summaries, in creation order.
