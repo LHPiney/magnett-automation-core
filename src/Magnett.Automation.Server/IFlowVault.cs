@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.WorkFlows.Definitions;
+using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
 using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Snapshots;
 
@@ -18,20 +19,25 @@ namespace Magnett.Automation.Server;
 public interface IFlowVault
 {
     /// <summary>
-    /// Gets a workflow definition by key and optional version (null = latest).
+    /// Gets a workflow definition by key and optional version (null = latest). Fails with a
+    /// <see cref="DefinitionNotFoundException"/> when the key or version is not stored.
     /// </summary>
     Task<Result<IFlowDefinition>> GetDefinitionAsync(string key, int? version, CancellationToken ct);
     
     /// <summary>
-    /// Publishes a workflow definition and returns its effective version.
-    /// This may increment the version if the definition already exists.
+    /// Publishes a workflow definition under its own key and version and returns that version.
+    /// It never replaces a stored definition: it fails with a <see cref="DefinitionAlreadyExistsException"/>
+    /// when the key and version are already stored, and the vault then sends only a
+    /// <c>FlowDefinitionPublishFailedEvent</c>.
     /// </summary>
     Task<Result<int>> PublishDefinitionAsync(IFlowDefinition definition, CancellationToken ct);
     
     /// <summary>
     /// Creates a new workflow instance from the latest published version of a definition.
     /// The instance is stored encrypted, at revision 1 and in the <c>Running</c> state, and can be
-    /// read back later. The vault events are sent only after the write succeeds.
+    /// read back later. The vault events are sent only after the write succeeds. Fails with a
+    /// <see cref="DefinitionNotFoundException"/> when the key has no definition, and then sends a
+    /// <c>FlowInstanceCreationFailedEvent</c>.
     /// </summary>
     /// <param name="definitionKey">Key of the definition.</param>
     /// <param name="initialContext">Context of the new instance. Its fields must be storable in a snapshot.</param>
@@ -43,7 +49,9 @@ public interface IFlowVault
     /// Rebuilds a <c>Running</c> or <c>Paused</c> instance from its stored snapshot, with the stored id, context
     /// and current node. Each call returns a new flow. Fails, without an exception, when the instance is not
     /// stored, is purged, or is <c>Completed</c> or <c>Failed</c> (read its data with
-    /// <see cref="GetSnapshotAsync"/>), and fails with a <see cref="FlowSnapshotException"/> when the stored
+    /// <see cref="GetSnapshotAsync"/>), fails with a <see cref="DefinitionNotFoundException"/> when the
+    /// definition version the instance was created from is not in the repository (no fallback to another
+    /// version, no event), and fails with a <see cref="FlowSnapshotException"/> when the stored
     /// snapshot cannot be decrypted or does not match its record.
     /// </summary>
     /// <param name="id">Identifier of the instance.</param>
@@ -100,7 +108,9 @@ public interface IFlowVault
     /// <see cref="SaveInstanceAsync"/> calls validate from the snapshot state. The restored flow keeps
     /// the snapshot id and context, and starts at the snapshot's current node. The snapshot is encrypted as
     /// given. Fails when the snapshot state is <c>Completed</c> or <c>Failed</c>, when the snapshot
-    /// has no current node, when that node is not in the definition version it refers to, or with a
+    /// has no current node, with a <see cref="DefinitionNotFoundException"/> when the definition version it
+    /// refers to is not in the repository (nothing is written and no event is sent), when that node is not
+    /// in that version, or with a
     /// <see cref="FlowInstanceConflictException"/> when the id is already stored, purged or not.
     /// </summary>
     /// <param name="snapshot">Snapshot to restore.</param>

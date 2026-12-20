@@ -63,7 +63,7 @@ public class FlowVaultTest
     {
         // Act
         void Act() => _ = new FlowVault(
-            _harness.Registry.Object, InMemoryFlowRepository.Create(), null!, _harness.Bus.Object, NullLogger<FlowVault>.Instance);
+            _harness.DefinitionRepository.Object, InMemoryFlowRepository.Create(), null!, _harness.Bus.Object, NullLogger<FlowVault>.Instance);
 
         // Assert
         Assert.Throws<ArgumentNullException>(Act);
@@ -74,7 +74,7 @@ public class FlowVaultTest
     {
         // Act
         void Act() => _ = new FlowVault(
-            _harness.Registry.Object, null!, _harness.Keys, _harness.Bus.Object, NullLogger<FlowVault>.Instance);
+            _harness.DefinitionRepository.Object, null!, _harness.Keys, _harness.Bus.Object, NullLogger<FlowVault>.Instance);
 
         // Assert
         Assert.Throws<ArgumentNullException>(Act);
@@ -125,7 +125,7 @@ public class FlowVaultTest
         var logger = new Mock<ILogger<FlowVault>>();
         logger.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
         var vault = new FlowVault(
-            _harness.Registry.Object, _harness.Repository, _harness.Keys, _harness.Bus.Object, logger.Object, _harness.Time);
+            _harness.DefinitionRepository.Object, _harness.Repository, _harness.Keys, _harness.Bus.Object, logger.Object, _harness.Time);
 
         // Act
         await vault.CreateInstanceAsync(VaultHarness.DefinitionKey, _harness.NewContext(), CancellationToken.None);

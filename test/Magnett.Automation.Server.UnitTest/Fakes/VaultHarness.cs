@@ -33,13 +33,13 @@ public sealed class VaultHarness
     {
         Store = store ?? InMemoryFlowRepository.Create();
         Repository = new ObservedFlowInstanceRepository(Store);
-        Registry
+        DefinitionRepository
             .Setup(x => x.GetAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => Result<IFlowDefinition>.Success(Definition.Object));
-        Vault = new FlowVault(Registry.Object, Repository, Keys, Bus.Object, NullLogger<FlowVault>.Instance, Time);
+        Vault = new FlowVault(DefinitionRepository.Object, Repository, Keys, Bus.Object, NullLogger<FlowVault>.Instance, Time);
     }
 
-    public Mock<IFlowDefinitionRegistry> Registry { get; } = new();
+    public Mock<IFlowDefinitionRepository> DefinitionRepository { get; } = new();
 
     public Mock<IEventBus> Bus { get; } = new();
 

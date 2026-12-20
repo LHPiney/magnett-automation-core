@@ -25,14 +25,14 @@ namespace Magnett.Automation.Server.UnitTest.Implementations;
 
 public class FlowVaultEventsTest
 {
-    private readonly IFlowDefinitionRegistry _definitionRegistry;
+    private readonly IFlowDefinitionRepository _definitionRepository;
     private readonly IFlowInstanceRepository _repository;
     private readonly IEventBus _eventBus;
 
     public FlowVaultEventsTest()
     {
-        var mockRegistry = new Mock<IFlowDefinitionRegistry>();
-        _definitionRegistry = mockRegistry.Object;
+        var mockDefinitions = new Mock<IFlowDefinitionRepository>();
+        _definitionRepository = mockDefinitions.Object;
         
         _repository = InMemoryFlowRepository.Create();
         _eventBus = EventBus.Create(NullLogger<EventBus>.Instance);
@@ -60,7 +60,7 @@ public class FlowVaultEventsTest
 
     private FlowVault CreateVault()
     {
-        return new FlowVault(_definitionRegistry, _repository, new FixedKeyProvider(), _eventBus, NullLogger<FlowVault>.Instance);
+        return new FlowVault(_definitionRepository, _repository, new FixedKeyProvider(), _eventBus, NullLogger<FlowVault>.Instance);
     }
 
     [Fact]
@@ -69,8 +69,8 @@ public class FlowVaultEventsTest
         var vault = CreateVault();
         var definition = CreateTestDefinition("test-flow", 1);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.RegisterAsync(definition, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.AddAsync(definition, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
         var result = await vault.PublishDefinitionAsync(definition, CancellationToken.None);
@@ -89,8 +89,8 @@ public class FlowVaultEventsTest
         var vault = CreateVault();
         var definition = CreateTestDefinition("test-flow", 1);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.RegisterAsync(definition, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.AddAsync(definition, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure("Registration failed"));
 
         var result = await vault.PublishDefinitionAsync(definition, CancellationToken.None);
@@ -112,8 +112,8 @@ public class FlowVaultEventsTest
         var definition = CreateTestDefinition(definitionKey, 1);
         var initialContext = Context.Create(_eventBus);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
 
         var result = await vault.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
@@ -133,8 +133,8 @@ public class FlowVaultEventsTest
         var vault = CreateVault();
         var definitionKey = "non-existent";
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Failure("Definition not found"));
 
         var initialContext = Context.Create(_eventBus);
@@ -156,15 +156,15 @@ public class FlowVaultEventsTest
         var definition = CreateTestDefinition(definitionKey, 1);
         var initialContext = Context.Create(_eventBus);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
 
         var mockRepository = new Mock<IFlowInstanceRepository>();
         mockRepository.Setup(x => x.AddAsync(It.IsAny<FlowInstanceRecord>(), It.IsAny<FlowInstanceTransition>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure("Save failed"));
 
-        var vaultWithMockRepo = new FlowVault(_definitionRegistry, mockRepository.Object, new FixedKeyProvider(), _eventBus, NullLogger<FlowVault>.Instance);
+        var vaultWithMockRepo = new FlowVault(_definitionRepository, mockRepository.Object, new FixedKeyProvider(), _eventBus, NullLogger<FlowVault>.Instance);
 
         var result = await vaultWithMockRepo.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
 
@@ -183,8 +183,8 @@ public class FlowVaultEventsTest
         var definitionKey = "test-flow";
         var definition = CreateTestDefinition(definitionKey, 1);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
 
         var result = await vault.GetDefinitionAsync(definitionKey, null, CancellationToken.None);
@@ -205,8 +205,8 @@ public class FlowVaultEventsTest
         var version = 2;
         var definition = CreateTestDefinition(definitionKey, version);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, version, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, version, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
 
         var result = await vault.GetDefinitionAsync(definitionKey, version, CancellationToken.None);
@@ -225,8 +225,8 @@ public class FlowVaultEventsTest
         var vault = CreateVault();
         var definitionKey = "non-existent";
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Failure("Definition not found"));
 
         var result = await vault.GetDefinitionAsync(definitionKey, null, CancellationToken.None);
@@ -243,8 +243,8 @@ public class FlowVaultEventsTest
         var definition = CreateTestDefinition(definitionKey, 1);
         var initialContext = Context.Create(_eventBus);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
 
         var createResult = await vault.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
@@ -281,8 +281,8 @@ public class FlowVaultEventsTest
         var definition = CreateTestDefinition(definitionKey, 1);
         var initialContext = Context.Create(_eventBus);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
 
         var createResult = await vault.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
@@ -309,8 +309,8 @@ public class FlowVaultEventsTest
         var definition = CreateTestDefinition(definitionKey, 1);
         var initialContext = Context.Create(_eventBus);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
 
         var createResult = await vault.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
@@ -323,7 +323,7 @@ public class FlowVaultEventsTest
         mockRepository.Setup(x => x.UpdateAsync(It.IsAny<FlowInstanceRecord>(), It.IsAny<long>(), It.IsAny<FlowInstanceTransition?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure("Save failed"));
 
-        var vaultWithMockRepo = new FlowVault(_definitionRegistry, mockRepository.Object, new FixedKeyProvider(), _eventBus, NullLogger<FlowVault>.Instance);
+        var vaultWithMockRepo = new FlowVault(_definitionRepository, mockRepository.Object, new FixedKeyProvider(), _eventBus, NullLogger<FlowVault>.Instance);
         
         var initialEventCount = vaultWithMockRepo.LocalEvents.Count;
 
@@ -346,8 +346,8 @@ public class FlowVaultEventsTest
         var definition = CreateTestDefinition(definitionKey, 1);
         var initialContext = Context.Create(_eventBus);
         
-        var mockRegistry = Mock.Get(_definitionRegistry);
-        mockRegistry.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
+        var mockDefinitions = Mock.Get(_definitionRepository);
+        mockDefinitions.Setup(x => x.GetAsync(definitionKey, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IFlowDefinition>.Success(definition));
 
         var createResult = await vault.CreateInstanceAsync(definitionKey, initialContext, CancellationToken.None);
@@ -357,7 +357,7 @@ public class FlowVaultEventsTest
         mockRepository.Setup(x => x.GetAsync(createResult.Value!.Flow.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<FlowInstanceRecord>.Failure("Get state failed"));
 
-        var vaultWithMockRepo = new FlowVault(_definitionRegistry, mockRepository.Object, new FixedKeyProvider(), _eventBus, NullLogger<FlowVault>.Instance);
+        var vaultWithMockRepo = new FlowVault(_definitionRepository, mockRepository.Object, new FixedKeyProvider(), _eventBus, NullLogger<FlowVault>.Instance);
         
         var initialEventCount = vaultWithMockRepo.LocalEvents.Count;
 
