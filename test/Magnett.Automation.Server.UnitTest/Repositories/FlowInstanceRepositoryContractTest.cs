@@ -22,7 +22,7 @@ namespace Magnett.Automation.Server.UnitTest.Repositories;
 public abstract class FlowInstanceRepositoryContractTest
 {
     private static readonly DateTime BaseTime = new(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
-    private static readonly Guid InstanceId = Guid.Parse("2f6c0000-0000-0000-0000-000000000001");
+    protected static readonly Guid InstanceId = Guid.Parse("2f6c0000-0000-0000-0000-000000000001");
 
     private readonly IFlowInstanceRepository _repository;
 
@@ -486,7 +486,7 @@ public abstract class FlowInstanceRepositoryContractTest
 
     // Stores an instance and appends transitions until it holds the given count. The state alternates
     // between Paused and Running, so every update is a real transition.
-    private async Task AddedWithTransitionsAsync(int count)
+    protected async Task AddedWithTransitionsAsync(int count)
     {
         await AddedAsync();
         for (var revision = 1; revision < count; revision++)
@@ -506,7 +506,7 @@ public abstract class FlowInstanceRepositoryContractTest
         Assert.True(result.IsSuccess);
     }
 
-    private async Task<FlowInstanceTransitionPage> PageOfAsync(int pageSize, string? cursor = null)
+    protected async Task<FlowInstanceTransitionPage> PageOfAsync(int pageSize, string? cursor = null)
     {
         var result = await _repository.GetTransitionsAsync(
             InstanceId, new FlowInstancePageRequest(pageSize, cursor), CancellationToken.None);
@@ -585,7 +585,7 @@ public abstract class FlowInstanceRepositoryContractTest
 
     private static string Base64Of(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
 
-    private Task<Result<FlowInstanceTransitionPage>> ReadWithCursorAsync(Guid id, string? cursor) =>
+    protected Task<Result<FlowInstanceTransitionPage>> ReadWithCursorAsync(Guid id, string? cursor) =>
         _repository.GetTransitionsAsync(id, new FlowInstancePageRequest(2, cursor), CancellationToken.None);
 
     [Theory]
@@ -655,11 +655,14 @@ public abstract class FlowInstanceRepositoryContractTest
                 CancellationToken.None);
         }
 
+        // Both repositories issue the same page, so the cursors differ only by their origin.
+        var ownCursor = (await PageOfAsync(2)).NextCursor;
         var foreignCursor = VaultHarness.Success(
             await foreign.GetTransitionsAsync(InstanceId, new FlowInstancePageRequest(2), CancellationToken.None)).NextCursor;
 
         var result = await ReadWithCursorAsync(InstanceId, foreignCursor);
 
+        Assert.NotNull(ownCursor);
         Assert.NotNull(foreignCursor);
         AssertFailure<ArgumentException, FlowInstanceTransitionPage>(result);
     }

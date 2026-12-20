@@ -239,6 +239,11 @@ read through pages; none is weakened or removed.
   in 003.6 (D-1); no test proves that the cursor signature covers the revision
   (the code does); the serializing fake binds a cursor to its repository only
   through its issued set; the empty-page case is a design guarantee with no test.
+- 2026-12-20: review of PR 56 closed two open verifications: a test now proves
+  that the cursor signature covers the revision, and the serializing fake binds
+  its cursors to the repository with a nonce. The in-memory read no longer
+  buffers the whole remaining history under the lock (binary search, page-size
+  copy). The empty-page case stays a design guarantee with no test.
 
 ## Exceptions to the constitution
 - None

@@ -23,8 +23,10 @@ namespace Magnett.Automation.Server.UnitTest.Fakes;
 public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
 {
     private const string CursorPrefix = "ser:";
-    private const string HistoryCursorPrefix = "ser:h:";
+    private const string HistoryCursorTag = "ser:h:";
 
+    // Makes history cursors unique per repository, so one repository never accepts the cursor of another.
+    private readonly string _historyCursorPrefix = $"{HistoryCursorTag}{Guid.NewGuid():N}:";
     private readonly object _sync = new();
     private readonly Dictionary<string, string> _records = new();
     private readonly Dictionary<string, List<string>> _transitions = new();
@@ -200,7 +202,7 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
             string? next = null;
             if (window.Count > request.PageSize)
             {
-                next = $"{HistoryCursorPrefix}{KeyOf(id)}/{entries[^1].Revision.ToString(CultureInfo.InvariantCulture)}";
+                next = $"{_historyCursorPrefix}{KeyOf(id)}/{entries[^1].Revision.ToString(CultureInfo.InvariantCulture)}";
                 _issuedCursors.Add(next);
             }
 
@@ -211,12 +213,12 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
     private bool TryParseHistoryCursor(string cursor, Guid id, out long lastRevision)
     {
         lastRevision = 0;
-        if (!_issuedCursors.Contains(cursor) || !cursor.StartsWith(HistoryCursorPrefix, StringComparison.Ordinal))
+        if (!_issuedCursors.Contains(cursor) || !cursor.StartsWith(_historyCursorPrefix, StringComparison.Ordinal))
         {
             return false;
         }
 
-        var parts = cursor[HistoryCursorPrefix.Length..].Split('/');
+        var parts = cursor[_historyCursorPrefix.Length..].Split('/');
         return parts.Length == 2
                && parts[0] == KeyOf(id)
                && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out lastRevision);

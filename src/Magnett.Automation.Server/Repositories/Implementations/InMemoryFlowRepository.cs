@@ -185,12 +185,9 @@ public class InMemoryFlowRepository : IFlowInstanceRepository
                 return Task.FromResult(Result<FlowInstanceTransitionPage>.Failure(exception.Message, exception));
             }
 
-            var window = transitions
-                .Where(transition => transition.Revision > lastRevision)
-                .OrderBy(transition => transition.Revision)
-                .Take(request.PageSize + 1)
-                .ToList();
-            var entries = window.Take(request.PageSize).ToList();
+            var start = FirstIndexAfter(transitions, lastRevision);
+            var window = transitions.GetRange(start, Math.Min(request.PageSize + 1, transitions.Count - start));
+            var entries = window.Count > request.PageSize ? window.GetRange(0, request.PageSize) : window;
             var nextCursor = window.Count > request.PageSize ? WriteHistoryCursor(id, entries[^1].Revision) : null;
 
             return Task.FromResult(Result<FlowInstanceTransitionPage>.Success(
@@ -269,6 +266,27 @@ public class InMemoryFlowRepository : IFlowInstanceRepository
         {
             throw new ArgumentException($"The transition must carry revision {revision}.", nameof(transition));
         }
+    }
+
+    // Transitions are appended under the lock with strictly increasing revisions, so the list is sorted.
+    private static int FirstIndexAfter(List<FlowInstanceTransition> transitions, long revision)
+    {
+        var low = 0;
+        var high = transitions.Count;
+        while (low < high)
+        {
+            var middle = low + (high - low) / 2;
+            if (transitions[middle].Revision > revision)
+            {
+                high = middle;
+            }
+            else
+            {
+                low = middle + 1;
+            }
+        }
+
+        return low;
     }
 
     private static FlowInstanceRecord Copy(FlowInstanceRecord record)
