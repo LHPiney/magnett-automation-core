@@ -17,6 +17,7 @@ namespace Magnett.Automation.Server.Repositories.Implementations;
 public class InMemoryFlowRepository : IFlowInstanceRepository
 {
     private const int CursorKeySize = 32;
+    private const string HistoryCursorTag = "h";
 
     private readonly object _sync = new();
     // Signs the cursors this repository issues, so a cursor from elsewhere is rejected.
@@ -173,8 +174,23 @@ public class InMemoryFlowRepository : IFlowInstanceRepository
                 return Task.FromResult(NotFound<FlowInstanceTransitionPage>(id));
             }
 
-            var page = new FlowInstanceTransitionPage(transitions.ToList(), null);
-            return Task.FromResult(Result<FlowInstanceTransitionPage>.Success(page));
+            long lastRevision = 0;
+            if (request.Cursor is not null && !TryReadHistoryCursor(request.Cursor, id, out lastRevision))
+            {
+                var exception = new ArgumentException("The cursor was not produced by this repository.", nameof(request));
+                return Task.FromResult(Result<FlowInstanceTransitionPage>.Failure(exception.Message, exception));
+            }
+
+            var window = transitions
+                .Where(transition => transition.Revision > lastRevision)
+                .OrderBy(transition => transition.Revision)
+                .Take(request.PageSize + 1)
+                .ToList();
+            var entries = window.Take(request.PageSize).ToList();
+            var nextCursor = window.Count > request.PageSize ? WriteHistoryCursor(id, entries[^1].Revision) : null;
+
+            return Task.FromResult(Result<FlowInstanceTransitionPage>.Success(
+                new FlowInstanceTransitionPage(entries, nextCursor)));
         }
     }
 
@@ -304,6 +320,34 @@ public class InMemoryFlowRepository : IFlowInstanceRepository
 
             position = (new DateTime(ticks, DateTimeKind.Utc), id);
             return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private string WriteHistoryCursor(Guid id, long lastRevision)
+    {
+        var position = $"{HistoryCursorTag}|{id:N}|{lastRevision}";
+        var signature = Convert.ToHexString(SignCursor(position));
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes($"{position}|{signature}"));
+    }
+
+    private bool TryReadHistoryCursor(string cursor, Guid id, out long lastRevision)
+    {
+        lastRevision = 0;
+
+        try
+        {
+            var parts = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split('|');
+            return parts.Length == 4
+                   && parts[0] == HistoryCursorTag
+                   && HasValidSignature($"{parts[0]}|{parts[1]}|{parts[2]}", parts[3])
+                   && Guid.TryParseExact(parts[1], "N", out var cursorId)
+                   && cursorId == id
+                   && long.TryParse(parts[2], out lastRevision)
+                   && lastRevision >= 1;
         }
         catch (FormatException)
         {

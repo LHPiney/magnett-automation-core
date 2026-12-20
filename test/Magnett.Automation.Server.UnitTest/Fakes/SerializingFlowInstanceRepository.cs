@@ -19,6 +19,7 @@ namespace Magnett.Automation.Server.UnitTest.Fakes;
 public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
 {
     private const string CursorPrefix = "ser:";
+    private const string HistoryCursorPrefix = "ser:h:";
 
     private readonly object _sync = new();
     private readonly Dictionary<string, string> _records = new();
@@ -178,9 +179,43 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
                 return Task.FromResult(NotFound<FlowInstanceTransitionPage>(id));
             }
 
-            IReadOnlyList<FlowInstanceTransition> transitions = rows.Select(TransitionFrom).ToList();
-            return Task.FromResult(Result<FlowInstanceTransitionPage>.Success(new FlowInstanceTransitionPage(transitions, null)));
+            long lastRevision = 0;
+            if (request.Cursor is not null && !TryParseHistoryCursor(request.Cursor, id, out lastRevision))
+            {
+                var exception = new ArgumentException("Unknown cursor.");
+                return Task.FromResult(Result<FlowInstanceTransitionPage>.Failure(exception.Message, exception));
+            }
+
+            var window = rows
+                .Select(TransitionFrom)
+                .Where(transition => transition.Revision > lastRevision)
+                .OrderBy(transition => transition.Revision)
+                .Take(request.PageSize + 1)
+                .ToList();
+            var entries = window.Take(request.PageSize).ToList();
+            string? next = null;
+            if (window.Count > request.PageSize)
+            {
+                next = $"{HistoryCursorPrefix}{KeyOf(id)}/{entries[^1].Revision.ToString(CultureInfo.InvariantCulture)}";
+                _issuedCursors.Add(next);
+            }
+
+            return Task.FromResult(Result<FlowInstanceTransitionPage>.Success(new FlowInstanceTransitionPage(entries, next)));
         }
+    }
+
+    private bool TryParseHistoryCursor(string cursor, Guid id, out long lastRevision)
+    {
+        lastRevision = 0;
+        if (!_issuedCursors.Contains(cursor) || !cursor.StartsWith(HistoryCursorPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var parts = cursor[HistoryCursorPrefix.Length..].Split('/');
+        return parts.Length == 2
+               && parts[0] == KeyOf(id)
+               && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out lastRevision);
     }
 
     private bool TryGetWritable(

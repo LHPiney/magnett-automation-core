@@ -478,6 +478,105 @@ public abstract class FlowInstanceRepositoryContractTest
         Assert.Equal(FlowState.Running, transitions[0].NewState);
     }
 
+    // GetTransitionsAsync paging
+
+    // Stores an instance and appends transitions until it holds the given count. The state alternates
+    // between Paused and Running, so every update is a real transition.
+    private async Task AddedWithTransitionsAsync(int count)
+    {
+        await AddedAsync();
+        for (var revision = 1; revision < count; revision++)
+        {
+            await AppendTransitionAsync(revision);
+        }
+    }
+
+    private async Task AppendTransitionAsync(long expectedRevision)
+    {
+        var next = expectedRevision % 2 == 1 ? FlowState.Paused : FlowState.Running;
+        var previous = expectedRevision % 2 == 1 ? FlowState.Running : FlowState.Paused;
+        var transition = new FlowInstanceTransition(
+            InstanceId, previous, next, expectedRevision + 1, At((int)expectedRevision + 1));
+        var result = await _repository.UpdateAsync(
+            NewRecord(state: next, updatedMinutes: (int)expectedRevision + 1), expectedRevision, transition, CancellationToken.None);
+        Assert.True(result.IsSuccess);
+    }
+
+    private async Task<FlowInstanceTransitionPage> PageOfAsync(int pageSize, string? cursor = null)
+    {
+        var result = await _repository.GetTransitionsAsync(
+            InstanceId, new FlowInstancePageRequest(pageSize, cursor), CancellationToken.None);
+        return VaultHarness.Success(result);
+    }
+
+    [Fact]
+    public async Task GetTransitionsAsync_WhenFiveTransitionsPageSizeTwo_ReturnsTwoTwoOneThenNullCursor()
+    {
+        // AC-007
+        await AddedWithTransitionsAsync(5);
+
+        var first = await PageOfAsync(2);
+        var second = await PageOfAsync(2, first.NextCursor);
+        var third = await PageOfAsync(2, second.NextCursor);
+
+        Assert.Equal(new long[] { 1, 2 }, first.Transitions.Select(t => t.Revision));
+        Assert.NotNull(first.NextCursor);
+        Assert.Equal(new long[] { 3, 4 }, second.Transitions.Select(t => t.Revision));
+        Assert.NotNull(second.NextCursor);
+        Assert.Equal(new long[] { 5 }, third.Transitions.Select(t => t.Revision));
+        Assert.Null(third.NextCursor);
+    }
+
+    [Fact]
+    public async Task GetTransitionsAsync_WhenPageSizeEqualsCount_ReturnsOnePageWithNullCursor()
+    {
+        // AC-011
+        await AddedWithTransitionsAsync(3);
+
+        var page = await PageOfAsync(3);
+
+        Assert.Equal(new long[] { 1, 2, 3 }, page.Transitions.Select(t => t.Revision));
+        Assert.Null(page.NextCursor);
+    }
+
+    [Fact]
+    public async Task GetTransitionsAsync_WhenTransitionAppendedAfterFirstPage_NextPageIncludesItWithoutRepeating()
+    {
+        // AC-009
+        await AddedWithTransitionsAsync(3);
+        var first = await PageOfAsync(2);
+        Assert.NotNull(first.NextCursor);
+
+        await AppendTransitionAsync(3);
+        var second = await PageOfAsync(2, first.NextCursor);
+
+        Assert.Equal(new long[] { 1, 2 }, first.Transitions.Select(t => t.Revision));
+        Assert.Equal(new long[] { 3, 4 }, second.Transitions.Select(t => t.Revision));
+        Assert.Null(second.NextCursor);
+    }
+
+    [Fact]
+    public async Task GetTransitionsAsync_WhenRevisionsHaveGaps_PagesByRevisionNotOffset()
+    {
+        // AC-009: a same-state save raises the revision without a transition, so revisions are 1, 2, 4.
+        await AddedWithTransitionsAsync(2);
+        var sameState = await _repository.UpdateAsync(
+            NewRecord(state: FlowState.Paused, updatedMinutes: 5), 2, null, CancellationToken.None);
+        Assert.True(sameState.IsSuccess);
+        var gapped = new FlowInstanceTransition(InstanceId, FlowState.Paused, FlowState.Running, 4, At(6));
+        var appended = await _repository.UpdateAsync(
+            NewRecord(state: FlowState.Running, updatedMinutes: 6), 3, gapped, CancellationToken.None);
+        Assert.True(appended.IsSuccess);
+
+        var first = await PageOfAsync(2);
+        var second = await PageOfAsync(2, first.NextCursor);
+
+        Assert.Equal(new long[] { 1, 2 }, first.Transitions.Select(t => t.Revision));
+        Assert.NotNull(first.NextCursor);
+        Assert.Equal(new long[] { 4 }, second.Transitions.Select(t => t.Revision));
+        Assert.Null(second.NextCursor);
+    }
+
     // ListByStateAsync
 
     private async Task AddManyAsync(int running, int paused)
