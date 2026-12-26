@@ -46,7 +46,9 @@ host developers who read what a finished flow produced.
 
 ## Requirements
 - FR-001: a flow definition can declare an output as a list of context field
-  references. A definition without a declaration has an empty output.
+  references. `IFlowDefinition` stays non-generic. The builder takes typed
+  fields (`ContextField<T>`), so the compiler checks what is declared. A
+  definition without a declaration has an empty output.
 - FR-002: when `SaveInstanceAsync` moves an instance to `Completed` or `Failed`,
   the vault reads the declared fields from the context of the saved snapshot and
   stores their values with the instance record, in the same write as the state
@@ -95,7 +97,8 @@ entries. Classification to confirm in the plan:
 - Core, breaking for implementers: `IFlowDefinition` gains the output
   declaration. Implementers outside this repository add the member. Migration
   hint: return an empty list.
-- Core, non-breaking: `FlowDefinitionBuilder` gains a way to declare the output.
+- Core, non-breaking: `FlowDefinitionBuilder` gains a way to declare the output
+  with typed `ContextField<T>`.
 - Server, breaking for implementers: `IFlowInstanceRepository` gains the output
   in its write and read contract, and `FlowInstanceRecord` carries it. Migration
   hint: store and return the output next to the summary.
@@ -117,12 +120,12 @@ entries. Classification to confirm in the plan:
   (003.1).
 
 ## Open questions
-- [ ] OQ-001: Should `IFlowDefinition` be generic (`IFlowDefinition<TResult>`)
-      with a typed result, or stay non-generic with a list of field references?
-      Recommendation: non-generic. The repositories, the vault, the snapshot and
-      the definition files all work with `IFlowDefinition`; a generic would
-      reach all of them and would need a type name in the stored data. A typed
-      read can be added later on top of the map.
+- [x] OQ-001: `IFlowDefinition` stays non-generic and the output is a list of
+      field references; the builder takes typed `ContextField<T>`. Decided on
+      2026-12-26. A generic `IFlowDefinition<TResult>` would reach the
+      repositories, the vault, the snapshot and the definition files, and would
+      need a type name in the stored data. A typed read can be added later on top
+      of the list.
 - [ ] OQ-002: Field reference syntax. Core fields have a name and a scope, and
       contexts form a tree. How does a reference reach a field of a subcontext
       (the idea was `subcontext1.field2`)?
@@ -143,3 +146,5 @@ entries. Classification to confirm in the plan:
 - 2026-12-26: draft. Decisions taken by the maintainer: the output is captured
   when the instance is saved as finished, a missing field is omitted and
   logged, and it is read with `GetInstanceOutputAsync`.
+- 2026-12-26: OQ-001 resolved: non-generic definition, typed fields in the
+  builder.
