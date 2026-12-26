@@ -73,11 +73,17 @@ release notes file with the wrong case.
 
 ## API impact
 - Non-breaking: `FlowInstancePurgedEvent` (new public type, `Events/`).
-- Breaking: none introduced by this child.
+- Breaking (behaviour): `IFlowVault.PurgeInstanceAsync` sends
+  `FlowInstancePurgedEvent` after a confirmed purge; before, it sent no event.
+  The signature is unchanged, but the rule classifies a change of observable
+  default behaviour as breaking. Migration hint: a subscriber that reacts to
+  every event, or counts them, must ignore or handle the new event; a handler
+  registered for one event type is not affected. It needs no version bump: the
+  Server has no stable release yet (D-1).
 - v1 public surface. Every type below is new in `1.0.0` except `IFlowVault`
   (present in `0.1.0`, whose members changed, see 003.2 to 003.5). The Server
   has no earlier stable release, so the whole list is the baseline and needs no
-  migration hint of its own. Folders are under `src/Magnett.Automation.Server`.
+  migration hint of its own, except the purge behaviour above. Folders are under `src/Magnett.Automation.Server`.
   - Root: `IFlowVault`.
   - `Implementations/`: `FlowVault` (public constructor and one static
     `Create`).
@@ -150,3 +156,7 @@ release notes file with the wrong case.
   `dotnet pack` on macOS only (case-insensitive); the case-sensitive check is
   the Linux CI run of this pull request. The parent's "Fourteen flow events"
   line was corrected in the same commit.
+- 2026-12-26: review comment on the pull request. The purge behaviour change is
+  now classified as breaking, with a migration hint, in "API impact", in
+  `RELEASE-NOTES.MD` and in the Server `PackageReleaseNotes`. No change of
+  scope: the code and the tests are the same.
