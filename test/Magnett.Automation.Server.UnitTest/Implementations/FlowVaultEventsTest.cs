@@ -570,8 +570,33 @@ public class FlowVaultEventsTest
         var purged = Assert.Single(harness.Vault.LocalEvents.OfType<FlowInstancePurgedEvent>());
         Assert.Equal(completed.Flow.Id, purged.FlowId);
         Assert.Equal(harness.Time.Now.UtcDateTime, purged.PurgedAt);
+    }
+
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenPurgeSucceeds_EventCarriesThePurgeTimeOfTheStoredRecord()
+    {
+        // AC-003
+        var harness = new VaultHarness();
+        var completed = await harness.CreateInStateAsync(FlowState.Completed);
+        harness.Time.Advance(TimeSpan.FromHours(1));
+
+        await harness.Vault.PurgeInstanceAsync(completed.Flow.Id, CancellationToken.None);
+
+        var purged = Assert.Single(harness.Vault.LocalEvents.OfType<FlowInstancePurgedEvent>());
         Assert.Equal((await harness.StoredAsync(completed.Flow.Id)).PurgedAt, purged.PurgedAt);
-        Assert.Contains(harness.PublishedEvents(), e => e is FlowInstancePurgedEvent);
+    }
+
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenPurgeSucceeds_PublishesTheEventOnTheBus()
+    {
+        // AC-003
+        var harness = new VaultHarness();
+        var completed = await harness.CreateInStateAsync(FlowState.Completed);
+
+        await harness.Vault.PurgeInstanceAsync(completed.Flow.Id, CancellationToken.None);
+
+        var published = Assert.Single(harness.PublishedEvents().OfType<FlowInstancePurgedEvent>());
+        Assert.Equal(completed.Flow.Id, published.FlowId);
     }
 
     [Fact]
