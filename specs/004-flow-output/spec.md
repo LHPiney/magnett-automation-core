@@ -49,6 +49,11 @@ host developers who read what a finished flow produced.
   references. `IFlowDefinition` stays non-generic. The builder takes typed
   fields (`ContextField<T>`), so the compiler checks what is declared. A
   definition without a declaration has an empty output.
+  A reference is a path of typed fields from the root context: zero or more
+  fields that hold a subcontext, then the field to read. The path has no
+  `root` element and no depth limit. In the file format the path is a list of
+  field names with their scope. The key of the value in the output is the names
+  joined with dots (`order.buyer`).
 - FR-002: when `SaveInstanceAsync` moves an instance to `Completed` or `Failed`,
   the vault reads the declared fields from the context of the saved snapshot and
   stores their values with the instance record, in the same write as the state
@@ -126,9 +131,10 @@ entries. Classification to confirm in the plan:
       repositories, the vault, the snapshot and the definition files, and would
       need a type name in the stored data. A typed read can be added later on top
       of the list.
-- [ ] OQ-002: Field reference syntax. Core fields have a name and a scope, and
-      contexts form a tree. How does a reference reach a field of a subcontext
-      (the idea was `subcontext1.field2`)?
+- [x] OQ-002: a reference is a path of typed `ContextField<T>` from the root
+      context, with no `root` element. The output key joins the names with dots.
+      Decided on 2026-12-26. No depth limit here; a nesting limit belongs to the
+      sub-flow spec.
 - [ ] OQ-003: What does `GetInstanceOutputAsync` return for a `Running` or
       `Paused` instance? Recommendation: a failed `Result`, because the output
       only exists once the flow finishes.
@@ -148,3 +154,4 @@ entries. Classification to confirm in the plan:
   logged, and it is read with `GetInstanceOutputAsync`.
 - 2026-12-26: OQ-001 resolved: non-generic definition, typed fields in the
   builder.
+- 2026-12-26: OQ-002 resolved: typed field paths, no `root` element.
