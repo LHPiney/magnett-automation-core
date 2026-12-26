@@ -62,7 +62,10 @@ host developers who read what a finished flow produced.
   and a warning is logged. The save does not fail because of it.
 - FR-004: `IFlowVault.GetInstanceOutputAsync(Guid id, CancellationToken ct)`
   returns the stored output of a finished instance, purged or not, without
-  reading the snapshot.
+  reading the snapshot. For a `Running` or `Paused` instance it returns a
+  failed `Result` that names the state, because the output only exists once the
+  flow finishes. A finished instance with no stored output (created before this
+  change, or with no declaration) returns an empty output as a success.
 - FR-005: `PurgeInstanceAsync` keeps the stored output.
 - FR-006: the output is stored in clear (not encrypted) next to the summary.
   See OQ-004.
@@ -89,6 +92,11 @@ host developers who read what a finished flow produced.
   the purge.
 - AC-007 (FR-004): Given an unknown id, then `GetInstanceOutputAsync` returns a
   failed `Result` with a `FlowInstanceNotFoundException`.
+- AC-010 (FR-004): Given an instance in `Running` or `Paused`, then
+  `GetInstanceOutputAsync` returns a failed `Result` whose message names the
+  state, and it does not open the snapshot.
+- AC-011 (FR-004): Given a finished instance with no stored output, then
+  `GetInstanceOutputAsync` returns a success with an empty output.
 - AC-008 (FR-006): Given a stored record of a finished instance, then its
   output is readable from the record without a key.
 - AC-009 (FR-007): Given a definition with an output declaration saved to a
@@ -135,9 +143,10 @@ entries. Classification to confirm in the plan:
       context, with no `root` element. The output key joins the names with dots.
       Decided on 2026-12-26. No depth limit here; a nesting limit belongs to the
       sub-flow spec.
-- [ ] OQ-003: What does `GetInstanceOutputAsync` return for a `Running` or
-      `Paused` instance? Recommendation: a failed `Result`, because the output
-      only exists once the flow finishes.
+- [x] OQ-003: `GetInstanceOutputAsync` fails for a `Running` or `Paused`
+      instance and names the state. Decided on 2026-12-26. A success with an
+      empty or partial output was rejected: it would hide a flow that is still
+      running, or force the snapshot to be opened on every call.
 - [ ] OQ-004: Clear or encrypted output (D-5 of 003 encrypts the snapshot).
       Today FR-006 says clear, so the output can be read and listed without a
       key, and the host must not declare secrets as output. Think it through
@@ -155,3 +164,5 @@ entries. Classification to confirm in the plan:
 - 2026-12-26: OQ-001 resolved: non-generic definition, typed fields in the
   builder.
 - 2026-12-26: OQ-002 resolved: typed field paths, no `root` element.
+- 2026-12-26: OQ-003 resolved: a failed `Result` for unfinished instances
+  (FR-004, AC-010, AC-011).
