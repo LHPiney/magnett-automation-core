@@ -556,6 +556,42 @@ public class FlowVaultEventsTest
         Assert.DoesNotContain(emitted, e => e is FlowInstanceCompletedEvent or FlowInstanceFailedEvent or FlowInstanceResumedEvent);
     }
 
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenPurgeSucceeds_EmitsSingleFlowInstancePurgedEventWithVaultClock()
+    {
+        // AC-003
+        var harness = new VaultHarness();
+        var completed = await harness.CreateInStateAsync(FlowState.Completed);
+        harness.Time.Advance(TimeSpan.FromHours(1));
+
+        var result = await harness.Vault.PurgeInstanceAsync(completed.Flow.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var purged = Assert.Single(harness.Vault.LocalEvents.OfType<FlowInstancePurgedEvent>());
+        Assert.Equal(completed.Flow.Id, purged.FlowId);
+        Assert.Equal(harness.Time.Now.UtcDateTime, purged.PurgedAt);
+        Assert.Equal((await harness.StoredAsync(completed.Flow.Id)).PurgedAt, purged.PurgedAt);
+        Assert.Contains(harness.PublishedEvents(), e => e is FlowInstancePurgedEvent);
+    }
+
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenEventBusThrows_StillReturnsSuccessAndKeepsPurge()
+    {
+        // AC-003: the purge is irreversible, so a failure to publish does not fail it.
+        var harness = new VaultHarness();
+        var completed = await harness.CreateInStateAsync(FlowState.Completed);
+        harness.Bus
+            .Setup(bus => bus.PublishAsync(It.IsAny<FlowInstancePurgedEvent>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("bus down"));
+
+        var result = await harness.Vault.PurgeInstanceAsync(completed.Flow.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var stored = await harness.StoredAsync(completed.Flow.Id);
+        Assert.NotNull(stored.PurgedAt);
+        Assert.Null(stored.Payload);
+    }
+
     private static FlowState StateNamed(string name) => name switch
     {
         nameof(FlowState.Running) => FlowState.Running,
