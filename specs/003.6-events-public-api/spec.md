@@ -2,7 +2,7 @@
 id: 003.6
 parent: 003
 depends-on: [003.2, 003.3, 003.4, 003.5]
-status: approved         # draft |  approved | implemented
+status: implemented # draft |  approved | implemented
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -146,3 +146,7 @@ release notes file with the wrong case.
   XML doc), the purge event fields, the release entry heading and the Core
   2.0.0 requirement; opened and resolved OQ-012 (the Core csproj is fixed too). The parent (003, gap list) still says
   fourteen events; it is corrected when 003 is closed.
+- 2026-12-26: implemented. Open verification: AC-007 was checked with
+  `dotnet pack` on macOS only (case-insensitive); the case-sensitive check is
+  the Linux CI run of this pull request. The parent's "Fourteen flow events"
+  line was corrected in the same commit.

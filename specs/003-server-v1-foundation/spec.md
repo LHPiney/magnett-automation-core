@@ -31,7 +31,8 @@ at a time.
   `InMemoryFlowRepository`, backed by two `ConcurrentDictionary` instances.
 - `FlowState` (`FlowState.cs`): `Running`, `Paused`, `Completed`, `Failed`. Only
   `Running` and `Paused` are set by the code.
-- Fourteen flow events in `Events/`, emitted through `IEventBus`.
+- Thirteen flow events in `Events/`, emitted through `IEventBus`. 003.6 adds a
+  purge event, so the Server has fourteen.
 - Unit tests for `FlowState`, `InMemoryFlowRepository` and vault events.
 
 ### Gaps found in the code
@@ -123,7 +124,7 @@ at a time.
 | 003.3 | `specs/003.3-repository-persistence` | implemented |
 | 003.4 | `specs/003.4-definitions-versioning` | implemented |
 | 003.5 | `specs/003.5-transition-history` | implemented |
-| 003.6 | `specs/003.6-events-public-api` | draft |
+| 003.6 | `specs/003.6-events-public-api` | implemented |
 
 ## Open questions (parent)
 - [x] D-1: Resolved, `1.0.0` (see Decisions). Core's `2.0.0` exception is not
