@@ -485,4 +485,83 @@ public class FlowVaultEventsTest
         Assert.Contains(harness.Vault.LocalEvents, e => e is FlowInstancePausedEvent);
         Assert.Contains(harness.Vault.LocalEvents, e => e is FlowInstanceStateChangedEvent);
     }
+
+    // FR-004: every event of the Server has a test that proves its producer.
+    // Definition: FlowDefinitionRetrievedEvent, FlowDefinitionPublishedEvent, FlowDefinitionPublishFailedEvent.
+    // Create: FlowInstanceCreatedEvent, FlowInstanceCreationFailedEvent. Read: FlowInstanceRetrievedEvent.
+    // Save: FlowInstanceSavedEvent, FlowInstanceSaveFailedEvent, FlowInstanceStateChangedEvent,
+    // FlowInstancePausedEvent, and the three tests below for Completed, Failed and Resumed.
+
+    [Fact]
+    public async Task SaveInstanceAsync_WhenStateChangesToCompleted_EmitsFlowInstanceCompletedEvent()
+    {
+        // AC-006
+        var harness = new VaultHarness();
+        var created = await harness.CreateAsync();
+        var eventsBefore = harness.Vault.LocalEvents.Count;
+
+        await harness.Vault.SaveInstanceAsync(created, FlowState.Completed, CancellationToken.None);
+
+        var completed = Assert.Single(harness.Vault.LocalEvents.Skip(eventsBefore).OfType<FlowInstanceCompletedEvent>());
+        Assert.Equal(created.Flow.Id, completed.FlowId);
+        Assert.True(completed.Success);
+        Assert.Contains(harness.Vault.LocalEvents.Skip(eventsBefore), e => e is FlowInstanceStateChangedEvent);
+    }
+
+    [Fact]
+    public async Task SaveInstanceAsync_WhenStateChangesToFailed_EmitsFlowInstanceFailedEvent()
+    {
+        // AC-006
+        var harness = new VaultHarness();
+        var created = await harness.CreateAsync();
+        var eventsBefore = harness.Vault.LocalEvents.Count;
+
+        await harness.Vault.SaveInstanceAsync(created, FlowState.Failed, CancellationToken.None);
+
+        var failed = Assert.Single(harness.Vault.LocalEvents.Skip(eventsBefore).OfType<FlowInstanceFailedEvent>());
+        Assert.Equal(created.Flow.Id, failed.FlowId);
+        Assert.Equal("Flow instance reported as failed by the orchestrator", failed.ErrorMessage);
+        Assert.Contains(harness.Vault.LocalEvents.Skip(eventsBefore), e => e is FlowInstanceStateChangedEvent);
+    }
+
+    [Fact]
+    public async Task SaveInstanceAsync_WhenResumed_EmitsFlowInstanceResumedEvent()
+    {
+        // AC-006
+        var harness = new VaultHarness();
+        var paused = await harness.CreateInStateAsync(FlowState.Paused);
+        var eventsBefore = harness.Vault.LocalEvents.Count;
+
+        await harness.Vault.SaveInstanceAsync(paused, FlowState.Running, CancellationToken.None);
+
+        var resumed = Assert.Single(harness.Vault.LocalEvents.Skip(eventsBefore).OfType<FlowInstanceResumedEvent>());
+        Assert.Equal(paused.Flow.Id, resumed.FlowId);
+        Assert.DoesNotContain(harness.Vault.LocalEvents.Skip(eventsBefore), e => e is FlowInstancePausedEvent);
+    }
+
+    [Theory]
+    [InlineData("Paused", "Completed")]
+    [InlineData("Completed", "Running")]
+    public async Task SaveInstanceAsync_WhenTransitionRejected_EmitsNoCompletedFailedOrResumedEvent(string from, string to)
+    {
+        // AC-006
+        var harness = new VaultHarness();
+        var stored = await harness.CreateInStateAsync(StateNamed(from));
+        var eventsBefore = harness.Vault.LocalEvents.Count;
+
+        var result = await harness.Vault.SaveInstanceAsync(stored, StateNamed(to), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        var emitted = harness.Vault.LocalEvents.Skip(eventsBefore).ToList();
+        Assert.DoesNotContain(emitted, e => e is FlowInstanceCompletedEvent or FlowInstanceFailedEvent or FlowInstanceResumedEvent);
+    }
+
+    private static FlowState StateNamed(string name) => name switch
+    {
+        nameof(FlowState.Running) => FlowState.Running,
+        nameof(FlowState.Paused) => FlowState.Paused,
+        nameof(FlowState.Completed) => FlowState.Completed,
+        nameof(FlowState.Failed) => FlowState.Failed,
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+    };
 }
