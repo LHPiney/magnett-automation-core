@@ -26,12 +26,15 @@
         <EmbedUntrackedSources>true</EmbedUntrackedSources>
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <PackageLicenseUrl>https://github.com/LHPiney/magnett-automation-core/blob/main/LICENSE.md</PackageLicenseUrl>
-        <PackageReleaseNotes>v.0.1.0 (Initial Release)
-- Initial release of Magnett.Automation.Server
-- IFlowVault interface for workflow instance management
-- Foundation for SaaS workflow orchestration platform
-- Targets net8.0, net9.0, net10.0 and net11.0
-- Nullable reference types enabled</PackageReleaseNotes>
+        <PackageReleaseNotes>Magnett.Automation.Server v.1.0.0 (Unreleased)
+- Requires Magnett.Automation.Core 2.0.0. The Core changes it depends on are listed under v.2.0.0 in RELEASE-NOTES.MD.
+- First stable surface of the Server. The 0.1.0 package only had IFlowVault, so the whole surface below is the baseline and has no migration hint, except the purge behaviour listed as Breaking.
+- Added: IFlowVault and FlowVault to publish and read definitions, and to create, save, restore, list, read and purge flow instances. Failures are returned as Result.
+- Added: instances are stored as encrypted snapshots (IFlowSnapshotFormat, IKeyProvider, FlowSnapshot) with optimistic concurrency, through the IFlowInstanceRepository contract and InMemoryFlowRepository.
+- Added: paged listing of instances (FlowInstancePage) and paged transition history (FlowInstanceHistoryPage).
+- Added: thirteen flow events and FlowInstancePurgedEvent.
+- Breaking: PurgeInstanceAsync sends FlowInstancePurgedEvent once after a confirmed purge; before, it sent no event. A failed purge, and a purge of an instance that is already purged, send none. Migration: a subscriber that reacts to every event, or counts them, must ignore or handle FlowInstancePurgedEvent; a handler registered for one event type is not affected.
+- Added: FlowInstanceConflictException, FlowInstanceNotFoundException and FlowSnapshotException.</PackageReleaseNotes>
         <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
     
@@ -45,7 +48,7 @@
     
     <ItemGroup>
       <None Include="..\..\LICENSE.md" Pack="true" PackagePath="LICENSE.md" />
-      <None Include="..\..\RELEASE-NOTES.md" Pack="true" PackagePath="\" />
+      <None Include="..\..\RELEASE-NOTES.MD" Pack="true" PackagePath="\" />
       <None Include="packageIcon.png" Pack="true" PackagePath="\PackageIcon.png" />
     </ItemGroup>
     

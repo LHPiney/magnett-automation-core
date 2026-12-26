@@ -247,9 +247,24 @@ public record FlowInstanceRetrievedEvent(
 
 ---
 
+### 14. FlowInstancePurgedEvent
+**When it is emitted:** Once, when `PurgeInstanceAsync` removes the stored snapshot of a `Completed` or `Failed` instance, after the repository confirms the purge. `PurgedAt` is the time the vault gave the repository, so it equals the `PurgedAt` of the stored record. It is not sent when the purge fails, nor when the instance was already purged. A failure to publish it does not fail the purge: the failure is logged and the call still succeeds.
+
+**Data:**
+```csharp
+public record FlowInstancePurgedEvent(
+    Guid FlowId,
+    DateTime PurgedAt
+) : Event;
+```
+
+**Usage:** Auditing, data retention reports, cache invalidation.
+
+---
+
 ## Operations and Events
 
-Only the operations listed here send instance events. `GetSnapshotAsync`, `ListInstancesAsync`, `GetInstanceHistoryAsync` and `PurgeInstanceAsync` send no event; a purge event is decided in spec 003.6. `GetRunningInstancesAsync` was replaced by `ListInstancesAsync`.
+Only the operations listed here send instance events. `GetSnapshotAsync`, `ListInstancesAsync` and `GetInstanceHistoryAsync` send no event. `PurgeInstanceAsync` sends `FlowInstancePurgedEvent` only when it purges. `GetRunningInstancesAsync` was replaced by `ListInstancesAsync`.
 
 | Operation | Returns | Event on success | Event on failure |
 |-----------|---------|------------------|------------------|
@@ -260,7 +275,7 @@ Only the operations listed here send instance events. `GetSnapshotAsync`, `ListI
 | `GetSnapshotAsync` | `FlowSnapshot` | None | None |
 | `ListInstancesAsync` | `FlowInstancePage` | None | None |
 | `GetInstanceHistoryAsync` | `FlowInstanceHistoryPage` | None | None |
-| `PurgeInstanceAsync` | `Result` | None | None |
+| `PurgeInstanceAsync` | `Result` | `FlowInstancePurgedEvent` (none when the instance was already purged) | None |
 
 ---
 

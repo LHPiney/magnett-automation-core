@@ -142,7 +142,9 @@ public interface IFlowVault
     /// transitions stay as the record of how it ended. Fails, and changes nothing, for any other state, and
     /// with a <see cref="FlowSnapshotException"/> when the stored snapshot cannot be decrypted or does not
     /// match its record. Purging an instance that is already purged succeeds and changes nothing. A purge
-    /// fails with a <see cref="FlowInstanceConflictException"/> when a save wins the race. It sends no event.
+    /// fails with a <see cref="FlowInstanceConflictException"/> when a save wins the race. After the repository
+    /// confirms a purge the vault sends one <see cref="Events.FlowInstancePurgedEvent"/>. A failed purge and a purge of an
+    /// instance that is already purged send none. A failure to publish the event does not fail the purge.
     /// </summary>
     /// <param name="id">Identifier of the instance.</param>
     /// <param name="ct">Cancellation token.</param>

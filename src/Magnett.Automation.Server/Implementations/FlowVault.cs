@@ -507,13 +507,32 @@ public class FlowVault : EventEmitterEntity, IFlowVault
             return Result.Failure(checkResult.ErrorMessage ?? "Failed to read the flow snapshot", checkResult.Exception);
         }
 
-        var purgeResult = await _repository.PurgeAsync(id, stored.Revision, Now(), ct);
+        var purgedAt = Now();
+        var purgeResult = await _repository.PurgeAsync(id, stored.Revision, purgedAt, ct);
         if (purgeResult.IsSuccess)
         {
             _logger.LogInformation("Purged workflow instance {FlowId}", id);
+            await EmitPurgedEventAsync(id, purgedAt);
         }
 
         return purgeResult;
+    }
+
+    /// <summary>
+    /// Announces a purge that the repository already confirmed. The purge cannot be undone, so the event
+    /// ignores the caller's token (an emission under a cancelled token is silently dropped) and a failure to
+    /// publish it is logged instead of turning a finished purge into an error.
+    /// </summary>
+    private async Task EmitPurgedEventAsync(Guid id, DateTime purgedAt)
+    {
+        try
+        {
+            await EmitEventAsync(FlowInstancePurgedEvent.Create(id, purgedAt), CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Purged workflow instance {FlowId}, but sending the purge event failed", id);
+        }
     }
 
     /// <summary>
