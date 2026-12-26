@@ -47,7 +47,7 @@ v.2.0.0 (Unreleased)
 - Added: IFlowDefinitionRepository, InMemoryFlowDefinitionRepository, FileFlowDefinitionRepository, DefinitionNotFoundException, DefinitionAlreadyExistsException, and FlowDefinitionBuilder.Create(key, version) to build a definition with a chosen key and version.
 
 Magnett.Automation.Server v.1.0.0 (Unreleased)
-- Requires Magnett.Automation.Core 2.0.0. The Core changes it depends on are listed under v.2.0.0 above.
+- Requires Magnett.Automation.Core 2.0.0. The Core changes it depends on are listed under v.2.0.0 in RELEASE-NOTES.MD.
 - First stable surface of the Server. The 0.1.0 package only had IFlowVault, so the whole surface below is the baseline and has no migration hint.
 - Added: IFlowVault and FlowVault to publish and read definitions, and to create, save, restore, list, read and purge flow instances. Failures are returned as Result.
 - Added: instances are stored as encrypted snapshots (IFlowSnapshotFormat, IKeyProvider, FlowSnapshot) with optimistic concurrency, through the IFlowInstanceRepository contract and InMemoryFlowRepository.
