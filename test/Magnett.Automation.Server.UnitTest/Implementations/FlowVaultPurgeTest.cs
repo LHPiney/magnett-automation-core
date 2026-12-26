@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Server.Events;
 using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server;
@@ -160,5 +162,88 @@ public class FlowVaultPurgeTest
         Assert.True(result.IsFailure);
         Assert.IsType<FlowInstanceConflictException>(result.Exception);
         Assert.NotNull((await _harness.StoredAsync(completed.Flow.Id)).Payload);
+    }
+
+    private bool PurgedEventWasSent() =>
+        _harness.Vault.LocalEvents.OfType<FlowInstancePurgedEvent>().Any()
+        || _harness.PublishedEvents().OfType<FlowInstancePurgedEvent>().Any();
+
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenNotFound_EmitsNoPurgedEvent()
+    {
+        // AC-004
+        _harness.Repository.GetFailure = "not found";
+
+        var result = await _harness.Vault.PurgeInstanceAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.False(PurgedEventWasSent());
+    }
+
+    [Theory]
+    [InlineData("Running")]
+    [InlineData("Paused")]
+    public async Task PurgeInstanceAsync_WhenRunningOrPaused_EmitsNoPurgedEvent(string stateName)
+    {
+        // AC-004
+        var instance = await _harness.CreateInStateAsync(stateName == "Running" ? FlowState.Running : FlowState.Paused);
+
+        var result = await _harness.Vault.PurgeInstanceAsync(instance.Flow.Id, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.False(PurgedEventWasSent());
+    }
+
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenStoredStateTampered_EmitsNoPurgedEvent()
+    {
+        // AC-004
+        var created = await _harness.CreateAsync("Ana");
+        _harness.Repository.AlterGetResult = record => record with { State = FlowState.Completed };
+
+        var result = await _harness.Vault.PurgeInstanceAsync(created.Flow.Id, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.False(PurgedEventWasSent());
+    }
+
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenKeyProviderFails_EmitsNoPurgedEvent()
+    {
+        // AC-004
+        var completed = await _harness.CreateInStateAsync(FlowState.Completed);
+        _harness.Keys.Fails = true;
+
+        var result = await _harness.Vault.PurgeInstanceAsync(completed.Flow.Id, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.False(PurgedEventWasSent());
+    }
+
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenRecordChangedAfterRead_EmitsNoPurgedEvent()
+    {
+        // AC-004
+        var completed = await _harness.CreateInStateAsync(FlowState.Completed);
+        _harness.Repository.AlterGetResult = record => record with { Revision = record.Revision - 1 };
+
+        var result = await _harness.Vault.PurgeInstanceAsync(completed.Flow.Id, CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.False(PurgedEventWasSent());
+    }
+
+    [Fact]
+    public async Task PurgeInstanceAsync_WhenAlreadyPurged_SucceedsAndEmitsNoSecondEvent()
+    {
+        // AC-005
+        var completed = await _harness.CreateInStateAsync(FlowState.Completed);
+        await _harness.Vault.PurgeInstanceAsync(completed.Flow.Id, CancellationToken.None);
+
+        var again = await _harness.Vault.PurgeInstanceAsync(completed.Flow.Id, CancellationToken.None);
+
+        Assert.True(again.IsSuccess);
+        Assert.Single(_harness.Vault.LocalEvents.OfType<FlowInstancePurgedEvent>());
+        Assert.Single(_harness.PublishedEvents().OfType<FlowInstancePurgedEvent>());
     }
 }
