@@ -45,3 +45,12 @@ v.2.0.0 (Unreleased)
 - Breaking: FlowRunner.Start checks a pending pause request before each node. Its signature is unchanged; the behaviour changes only when a pause is pending.
 - Added: Flow.Create(Guid id, IFlowRunner runner) keeps the id it is given.
 - Added: IFlowDefinitionRepository, InMemoryFlowDefinitionRepository, FileFlowDefinitionRepository, DefinitionNotFoundException, DefinitionAlreadyExistsException, and FlowDefinitionBuilder.Create(key, version) to build a definition with a chosen key and version.
+
+Magnett.Automation.Server v.1.0.0 (Unreleased)
+- Requires Magnett.Automation.Core 2.0.0. The Core changes it depends on are listed under v.2.0.0 above.
+- First stable surface of the Server. The 0.1.0 package only had IFlowVault, so the whole surface below is the baseline and has no migration hint.
+- Added: IFlowVault and FlowVault to publish and read definitions, and to create, save, restore, list, read and purge flow instances. Failures are returned as Result.
+- Added: instances are stored as encrypted snapshots (IFlowSnapshotFormat, IKeyProvider, FlowSnapshot) with optimistic concurrency, through the IFlowInstanceRepository contract and InMemoryFlowRepository.
+- Added: paged listing of instances (FlowInstancePage) and paged transition history (FlowInstanceHistoryPage).
+- Added: thirteen flow events and FlowInstancePurgedEvent, sent once after a confirmed purge. A purge of an instance that is already purged sends none.
+- Added: FlowInstanceConflictException, FlowInstanceNotFoundException and FlowSnapshotException.
