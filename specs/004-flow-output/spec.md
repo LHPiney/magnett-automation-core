@@ -81,12 +81,15 @@ host developers who read what a finished flow produced.
   `Paused` or `Cancelled` exit with no link, because the runtime already treats
   a null `CurrentNodeKey` as an ended flow. A pause requested with `Pause()`
   keeps the pending node, so that flow is not finished. Both give the
-  output. A node that throws leaves the flow unfinished, because the flow stays
-  on the failing node. The host marks such an instance `Failed` in the vault,
-  and the vault reads the output from the flow context (FR-006), not through
-  `IFlow`. Before it finishes (not started, running, paused or stopped by an
-  exception), `IFlow` returns a failed `Result` that says the flow has not
-  finished. `IFlowRunner` exposes the
+  output. A node built on `Node` or `NodeAsync` that throws exits `Failed`, so
+  it follows the same rule: with no link to follow the flow is finished. Only
+  an exception that escapes `Run` (a node that implements `INode` or
+  `INodeAsync` directly, or a failure of the node machinery) leaves the flow
+  on the failing node, unfinished. The host marks such an instance `Failed` in
+  the vault, and the vault reads the output from the flow context (FR-006),
+  not through `IFlow`. Before it finishes (not started, running, paused or
+  stopped by an exception that escaped `Run`), `IFlow` returns a failed
+  `Result` that says the flow has not finished. `IFlowRunner` exposes the
   output declaration of its definition so that `Flow` can read it. The read of
   FR-004 is the only one: the Server uses it too.
 - FR-006: when `SaveInstanceAsync` moves an instance to `Completed` or `Failed`,
@@ -159,8 +162,9 @@ host developers who read what a finished flow produced.
   output, then reading the output returns the declared values of its context,
   and the same values as the vault stores for the same context.
 - AC-008 (FR-005): Given an `IFlow` that has not finished (not started, running,
-  paused or stopped by an exception in a node), then reading the output returns
-  a failed `Result`.
+  paused or stopped by an exception that escaped `Run`), then reading the output
+  returns a failed `Result`. Given a node built on `NodeAsync` that throws and
+  has no link, then the flow is finished as `Failed` and returns its output.
 - AC-009 (FR-005): Given an `IFlow` whose last node exits `Completed` and another
   whose last node exits `Failed` with no link to follow, then both are finished
   and both return their output. Given a node that exits `Paused` or `Cancelled`
@@ -168,8 +172,8 @@ host developers who read what a finished flow produced.
 - AC-010 (FR-006): Given an instance whose definition declares an output, when
   it is saved as `Completed` or as `Failed`, then its stored output holds the
   declared values of the saved context, in the same write as the state change.
-  This also holds for a flow that stopped on an exception and is saved as
-  `Failed`.
+  This also holds for a flow that stopped on an exception that escaped `Run`
+  and is saved as `Failed`.
 - AC-011 (FR-006): Given an instance that is saved as `Running` or `Paused`,
   then no output is stored.
 - AC-012 (FR-006): Given a declared path that the read omits, when the instance
@@ -296,7 +300,9 @@ entries. Classification to confirm in the plan:
 - [x] OQ-008: a path that ends in a subcontext is rejected by the builder and
       omitted at read time. Decided on 2027-01-02.
 - [x] OQ-010: a finished `IFlow` covers `Completed` and a last node that exits
-      `Failed` with no link; a node that throws leaves the flow unfinished.
+      `Failed` with no link. A `Node` or `NodeAsync` that throws exits `Failed`, so
+      it is finished too; only an exception that escapes `Run` leaves the flow
+      unfinished.
       Decided on 2027-01-02 (the maintainer kept `Failed` in scope). No new
       state is added to `IFlow`: the flow ends by the same signal, a null
       `CurrentNodeKey`. The vault reads the context directly, so an exception
@@ -345,3 +351,9 @@ entries. Classification to confirm in the plan:
 - 2027-01-02: plan review. A blank field name in a declaration is also rejected
   with `InvalidFlowDefinitionSchemaException` (one more invalid case under
   FR-003, same principle and AC-004). No other change to the approved scope.
+- 2027-01-02: correction found while implementing T-004. `Node` and `NodeAsync`
+  catch exceptions and exit `Failed`, so a flow whose node throws and has no link
+  is finished. The spec said a node that throws leaves the flow unfinished. The
+  design does not change (finished is still a null `CurrentNodeKey`, and the vault
+  reads the context directly); FR-005, AC-008, AC-010 and OQ-010 now describe the
+  runtime as it is. Approved by the maintainer.
