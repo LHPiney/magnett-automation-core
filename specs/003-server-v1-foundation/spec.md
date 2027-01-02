@@ -1,6 +1,6 @@
 ---
 id: 003
-status: draft            # draft | approved | implemented
+status: implemented      # draft | approved | implemented
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -134,3 +134,21 @@ Questions that belong to one child are listed in that child's spec.
 
 ## Exceptions to the constitution
 - None
+
+## Deferred items
+Not part of the v1 foundation. Each one is tracked outside this spec.
+- Flow output: context fields that a definition declares as the result of a
+  flow. Spec `004-flow-output` (in progress).
+- Sub-flows: their own future spec.
+- The CS1591 missing XML doc backlog, a separate spec (D-8).
+- Reorganizing the Core folder layout: needs its own spec
+  (`.claude/rules/folder-layout.md`).
+- The Server `1.0.0` release (D-1): waits until a SaaS or SaaS skeleton exists.
+  The Server stays at `0.1.0` until then, so gap 11 is not closed by a version
+  bump.
+
+## Changelog
+- 2027-01-02: status set to `implemented`: children 003.1 to 003.6 are all
+  `implemented`. The parent was closed directly, without passing through
+  `approved`, because it is an index and is never implemented on its own (D-4).
+  Deferred items written down.
