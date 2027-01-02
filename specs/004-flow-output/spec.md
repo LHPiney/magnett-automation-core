@@ -342,3 +342,6 @@ entries. Classification to confirm in the plan:
   validation accepts a purged record; AC-004 covers a middle field that is not a
   subcontext. For the plan: the in-memory repository copy must clone the new
   output payload, and the Server `PackageReleaseNotes` must match.
+- 2027-01-02: plan review. A blank field name in a declaration is also rejected
+  with `InvalidFlowDefinitionSchemaException` (one more invalid case under
+  FR-003, same principle and AC-004). No other change to the approved scope.
