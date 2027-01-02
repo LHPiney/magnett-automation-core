@@ -2,7 +2,7 @@
 id: 004
 parent: none
 depends-on: []
-status: draft            # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: in-review          # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
