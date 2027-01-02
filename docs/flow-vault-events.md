@@ -264,7 +264,7 @@ public record FlowInstancePurgedEvent(
 
 ## Operations and Events
 
-Only the operations listed here send instance events. `GetSnapshotAsync`, `ListInstancesAsync` and `GetInstanceHistoryAsync` send no event. `PurgeInstanceAsync` sends `FlowInstancePurgedEvent` only when it purges. `GetRunningInstancesAsync` was replaced by `ListInstancesAsync`.
+Only the operations listed here send instance events. `GetSnapshotAsync`, `ListInstancesAsync`, `GetInstanceHistoryAsync` and `GetInstanceOutputAsync` send no event. `PurgeInstanceAsync` sends `FlowInstancePurgedEvent` only when it purges. `GetRunningInstancesAsync` was replaced by `ListInstancesAsync`.
 
 | Operation | Returns | Event on success | Event on failure |
 |-----------|---------|------------------|------------------|
@@ -275,6 +275,7 @@ Only the operations listed here send instance events. `GetSnapshotAsync`, `ListI
 | `GetSnapshotAsync` | `FlowSnapshot` | None | None |
 | `ListInstancesAsync` | `FlowInstancePage` | None | None |
 | `GetInstanceHistoryAsync` | `FlowInstanceHistoryPage` | None | None |
+| `GetInstanceOutputAsync` | `FlowOutput` | None | None |
 | `PurgeInstanceAsync` | `Result` | `FlowInstancePurgedEvent` (none when the instance was already purged) | None |
 
 ---
@@ -349,6 +350,31 @@ public async Task<Result<List<FlowInstanceHistoryEntry>>> ReadHistoryAsync(Guid 
 - Saving the stored state again, or a purge, adds no entry to the history.
 - An invalid cursor or an unknown id returns a failed `Result`; nothing is thrown. An unknown id carries a `FlowInstanceNotFoundException` in the `Exception` property of the `Result`, and it wins over an invalid cursor. An invalid cursor carries an `ArgumentException`.
 - The cursor is opaque: pass it back as received and do not parse or build it.
+
+---
+
+## Reading the Instance Output
+
+A flow definition can declare output fields (see "Flow output" in the API reference, `docs/api/index.md`). When `SaveInstanceAsync` moves an instance to `Completed` or `Failed`, the vault reads the declared fields from the context being saved and stores them with the instance record, in the same write as the state change. `GetInstanceOutputAsync` returns them without opening the snapshot, so it needs no key, and it also works after `PurgeInstanceAsync`.
+
+```csharp
+var result = await _vault.GetInstanceOutputAsync(instanceId, ct);
+if (result.IsSuccess)
+{
+    var buyer = result.Value.Values["order.buyer"];
+}
+```
+
+> **Warning:** the output is stored in clear text and is not authenticated, unlike the snapshot, and it survives a purge. Do not declare a field that holds a secret, a credential or personal data that must stay encrypted.
+
+- A `Running` or `Paused` instance returns a failed `Result` whose message names the state. An unknown id returns a failed `Result` with a `FlowInstanceNotFoundException`.
+- A finished instance with no stored output (saved before this feature, or with no declaration) returns an empty output as a success.
+- Only simple values are stored: text, booleans, numbers, `Guid`, dates and times, durations and enumerations. A value keeps its type after the round trip. A `DateTime` is stored in UTC.
+- A declared path that cannot be read, or whose value is of another type (a complex object, a collection), is left out of the stored output and the vault logs a warning. The save still succeeds. `FlowOutput.Omitted` is always empty here.
+- If the definition cannot be loaded at the finish, the save succeeds with an empty output and a warning is logged.
+- A stored output that cannot be read fails with a `FlowSnapshotException`.
+- `ListInstancesAsync` summaries carry no output, and the output adds no event.
+- A repository stores the output bytes as given and keeps them when a purge clears the snapshot payload (`FlowInstanceRecord.OutputPayload`).
 
 ---
 

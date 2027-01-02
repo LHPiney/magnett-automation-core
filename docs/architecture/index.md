@@ -251,6 +251,11 @@ public class CustomMetrics : IMetricsCollector
 - Appropriate error logging
 - Automatic recovery when possible
 
+### Instance Storage and Output
+
+- The Server stores the snapshot of an instance (its context) encrypted. A purge removes the snapshot and keeps the summary, the history and the output.
+- The output that a flow definition declares is stored in clear text, next to the summary, when the instance finishes. The snapshot stays encrypted. Do not declare secrets as output.
+
 ### Auditing
 
 - Log all important operations

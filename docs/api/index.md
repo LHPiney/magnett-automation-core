@@ -135,6 +135,7 @@ public interface IFlow
     Task<NodeExit> Run(CancellationToken cancellationToken = default);
     Result Pause();
     Result Resume();
+    Result<FlowOutput> GetOutput();
 }
 
 public class Flow : IFlow
@@ -152,6 +153,7 @@ public class Flow : IFlow
 - **Pause()**: Requests a pause. The running node finishes and the next node does not start. Always succeeds.
 - **Resume()**: Clears the pause request, so the next `Run` starts from the pending node. Fails when no pause is requested.
 - **CurrentNodeKey**: Key of the node that runs next, or `null` when the flow has finished.
+- **GetOutput()**: Reads the output that the definition declares (see [Flow output](#flow-output)) from the context of a finished flow. The flow has finished when `CurrentNodeKey` is `null`: the last node exited with no link to follow, whatever its exit state (`Completed`, `Failed`, `Paused` or `Cancelled`). It returns a failed `Result` when the flow has not started, is running, stopped for a pause request, or stopped on an exception that escaped `Run`.
 
 ```csharp
 var flow = Flow.Create(FlowRunner.Create(definition, context));
@@ -379,6 +381,75 @@ if (second.IsFailure && second.Exception is DefinitionNotFoundException)
     // The key or the version is not stored.
 }
 ```
+
+### Flow output
+
+A definition can declare which context fields are the result of its flow. The declaration holds names only, so a definition built with typed fields and one loaded from a file declare the same output.
+
+```csharp
+private readonly ContextField<Context> _order = ContextField<Context>.WithName("order");
+private readonly ContextField<string> _buyer = ContextField<string>.WithName("buyer");
+private readonly ContextField<string> _status = ContextField<string>.WithName("status");
+
+var definition = FlowDefinitionBuilder
+    .Create("order", 3)
+    .WithInitialNode<ValidateOrder>("validate")
+        .Build()
+    .WithOutput(_order, _buyer)     // key "order.buyer"
+    .WithOutput(_status)            // key "status"
+    .BuildDefinition();
+
+var flow = Flow.Create(FlowRunner.Create(definition, context));
+await flow.Run();
+
+var output = flow.GetOutput();      // Result<FlowOutput>
+if (output.IsSuccess)
+{
+    var buyer = output.Value.Values["order.buyer"];
+    var missing = output.Value.Omitted;
+}
+```
+
+> **Warning:** the output of an instance is stored in clear text when the instance finishes, and it survives a purge. Do not declare a field that holds a secret, a credential or personal data that must stay encrypted.
+
+#### Declaration
+
+- **FlowDefinitionBuilder.WithOutput(params CommonNamedKey[] path)**: Declares one output field. The path is zero or more `ContextField<Context>` keys (subcontexts), then the field to read. Only the name and scope of each key are stored.
+- **IFlowDefinition.OutputPaths**: The declared `FlowOutputPath` list in declaration order. It is empty when the definition declares none, and it is never null.
+- **FlowOutputPath**: The names of one path (`Names`, each with its scope) and its `Key`, the names joined with dots (`order.buyer`). The `Key` is the key of the value in the output.
+
+`WithOutput` throws `InvalidFlowDefinitionSchemaException` for an empty path, a blank name, a name that contains a dot, a path declared twice, a key that is not a `ContextField<T>`, a middle field that is not a `ContextField<Context>`, and a last field that is a `ContextField<Context>`. A definition loaded from a file is checked by the same rules, with the same exception.
+
+#### FlowOutput and FlowOutputReader
+
+`FlowOutputReader.Read(context, paths)` is the only read of the output: `IFlow.GetOutput()` and the Server use it, so they give the same values for the same context. It looks up each name in turn from the root context and returns a `FlowOutput`:
+
+- **Values**: The values keyed by the dotted path. A value that is `null` is kept as `null`. The value objects are shared with the context, not copied.
+- **Omitted**: The declared paths that could not be read, in declaration order: a name that is not found, a name that matches more than one field (different types), a middle value that is not a subcontext, or a final value that is a `Context`. The other entries are kept.
+
+`FlowOutput.Empty` is an output with no values and no omitted paths.
+
+#### File format
+
+The definition file carries the declaration as an optional `output` list. Each entry has a `fields` list of names, and each field has a `name` and an optional `scope` (`default` when missing). A file without `output` loads with an empty output.
+
+```json
+{
+  "key": "order",
+  "version": 3,
+  "initialNode": "validate",
+  "nodes": [ { "key": "validate", "nodeType": "MyApp.ValidateOrder, MyApp" } ],
+  "links": [],
+  "output": [
+    { "fields": [ { "name": "order" }, { "name": "buyer" } ] },
+    { "fields": [ { "name": "status", "scope": "default" } ] }
+  ]
+}
+```
+
+#### Reading the output after a finish
+
+With the Server, a finished instance keeps its output next to its summary. See the section "Reading the Instance Output" in `docs/flow-vault-events.md` (`IFlowVault.GetInstanceOutputAsync`).
 
 ## Context Management
 

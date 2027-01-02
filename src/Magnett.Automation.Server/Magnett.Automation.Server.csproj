@@ -28,13 +28,18 @@
         <PackageLicenseUrl>https://github.com/LHPiney/magnett-automation-core/blob/main/LICENSE.md</PackageLicenseUrl>
         <PackageReleaseNotes>Magnett.Automation.Server v.1.0.0 (Unreleased)
 - Requires Magnett.Automation.Core 2.0.0. The Core changes it depends on are listed under v.2.0.0 in RELEASE-NOTES.MD.
-- First stable surface of the Server. The 0.1.0 package only had IFlowVault, so the whole surface below is the baseline and has no migration hint, except the purge behaviour listed as Breaking.
+- First stable surface of the Server. The 0.1.0 package only had IFlowVault, so the whole surface below is the baseline, and only the entries listed as Breaking carry a migration hint.
 - Added: IFlowVault and FlowVault to publish and read definitions, and to create, save, restore, list, read and purge flow instances. Failures are returned as Result.
-- Added: instances are stored as encrypted snapshots (IFlowSnapshotFormat, IKeyProvider, FlowSnapshot) with optimistic concurrency, through the IFlowInstanceRepository contract and InMemoryFlowRepository.
+- Added: instances are stored as encrypted snapshots (IFlowSnapshotFormat, IKeyProvider, FlowSnapshot) with optimistic concurrency, through the IFlowInstanceRepository contract and InMemoryFlowRepository; the output of a finished instance is the exception (see below).
 - Added: paged listing of instances (FlowInstancePage) and paged transition history (FlowInstanceHistoryPage).
 - Added: thirteen flow events and FlowInstancePurgedEvent.
 - Breaking: PurgeInstanceAsync sends FlowInstancePurgedEvent once after a confirmed purge; before, it sent no event. A failed purge, and a purge of an instance that is already purged, send none. Migration: a subscriber that reacts to every event, or counts them, must ignore or handle FlowInstancePurgedEvent; a handler registered for one event type is not affected.
-- Added: FlowInstanceConflictException, FlowInstanceNotFoundException and FlowSnapshotException.</PackageReleaseNotes>
+- Added: FlowInstanceConflictException, FlowInstanceNotFoundException and FlowSnapshotException.
+- Added: IFlowVault.GetInstanceOutputAsync reads the output of a finished instance. A finished instance keeps its declared output as clear text next to its summary, and the output survives a purge. It is the exception to the encrypted snapshots: do not declare secrets.
+- Breaking: IFlowVault gains GetInstanceOutputAsync. Implementers outside this repository add the member. Migration: implement it, or delegate to FlowVault.
+- Breaking: FlowInstanceRecord gains the optional last parameter OutputPayload. It is a binary break: recompile the code that uses the record. Migration: store it and return it.
+- Breaking: the IFlowInstanceRepository contract stores and returns OutputPayload, and keeps it when a purge clears the payload. Migration: add a column or field for it. InMemoryFlowRepository does it.
+- Breaking: behaviour: a finished instance now keeps a clear-text output that survives a purge.</PackageReleaseNotes>
         <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
     
