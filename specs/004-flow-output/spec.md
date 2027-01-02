@@ -22,6 +22,8 @@ host developers who read what a finished flow produced.
 - When an instance finishes (`Completed` or `Failed`), the vault reads the
   declared fields from its context and stores them with the instance record.
 - `IFlowVault.GetInstanceOutputAsync` returns that output, also after a purge.
+- A finished `IFlow` of the Core runtime reads the same output from its own
+  context, without a vault.
 - A purge keeps the output.
 - The definition formats that persist definitions carry the declaration.
 - Housekeeping carried by the pull request of this spec, tracked as tasks and
@@ -75,6 +77,11 @@ host developers who read what a finished flow produced.
   decision that its value may be readable and may survive a purge, so a host
   must not declare secrets as output. The XML docs of the declaration and
   `docs/` state this warning.
+- FR-008: a finished `IFlow` (`CurrentNodeKey` is null) returns its output from
+  its context with the same rules as the vault: the declared fields, keyed by
+  the dotted path, a missing field left out. Before it finishes, it returns a
+  failed `Result` that says the flow has not finished. The Server captures the
+  output of FR-002 with the same read, so both paths give the same values.
 - FR-007: the definition formats that persist definitions (the file repository)
   carry the output declaration, and an old file without it loads with an empty
   output.
@@ -103,6 +110,12 @@ host developers who read what a finished flow produced.
   state, and it does not open the snapshot.
 - AC-011 (FR-004): Given a finished instance with no stored output, then
   `GetInstanceOutputAsync` returns a success with an empty output.
+- AC-012 (FR-008): Given a finished `IFlow` whose definition declares an
+  output, then reading the output returns the declared values of its context,
+  and the same values as the vault stores for the same context.
+- AC-013 (FR-008): Given an `IFlow` that has not finished (not started, running
+  or paused), then reading the output returns a failed `Result`. Given a
+  declared field that the context does not have, then it is left out.
 - AC-008 (FR-006): Given a stored record of a finished instance, then its
   output is readable from the record without a key.
 - AC-009 (FR-007): Given a definition with an output declaration saved to a
@@ -116,6 +129,9 @@ entries. Classification to confirm in the plan:
 - Core, breaking for implementers: `IFlowDefinition` gains the output
   declaration. Implementers outside this repository add the member. Migration
   hint: return an empty list.
+- Core, breaking for implementers: `IFlow` gains the output read. Implementers
+  outside this repository add the member. Migration hint: return a failed
+  `Result`, or read the declared fields from their context.
 - Core, non-breaking: `FlowDefinitionBuilder` gains a way to declare the output
   with typed `ContextField<T>`.
 - Server, breaking for implementers: `IFlowInstanceRepository` gains the output
@@ -157,8 +173,11 @@ entries. Classification to confirm in the plan:
       The host must not declare secrets as output, and the spec and docs say
       so. An opt-in encryption (for example an `encryptOutput` flag in the
       flow declaration) is a possible later option, out of scope here.
-- [ ] OQ-005: Does the Core flow runtime need the output too (a read on `IFlow`
-      once finished), or only the Server?
+- [x] OQ-005: the Core runtime reads the output too: `IFlow` gains a read that
+      works once the flow has finished (FR-008, AC-012, AC-013). Decided on
+      2026-12-26. The maintainer chose it over a Server-only read, so Core
+      users without a vault get the result and both paths share one read.
+      Where the output model and the shared read live is a plan decision.
 
 ## Exceptions to the constitution
 - None
@@ -174,3 +193,5 @@ entries. Classification to confirm in the plan:
   (FR-004, AC-010, AC-011).
 - 2026-12-26: OQ-004 resolved: the output is stored in clear, with a written
   warning (FR-006); optional encryption is out of scope.
+- 2026-12-26: OQ-005 resolved: `IFlow` reads the output too (FR-008, AC-012,
+  AC-013, API impact). No open questions remain.
