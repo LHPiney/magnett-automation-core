@@ -51,6 +51,8 @@ internal static class FlowOutputSerializer
         ["DateTime"] = typeof(DateTime),
         ["DateTimeOffset"] = typeof(DateTimeOffset),
         ["TimeSpan"] = typeof(TimeSpan),
+        ["DateOnly"] = typeof(DateOnly),
+        ["TimeOnly"] = typeof(TimeOnly),
     };
 
     private static readonly Dictionary<Type, string> SimpleTypeNames =

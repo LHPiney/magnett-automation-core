@@ -6,15 +6,19 @@ using System.Threading;
 using System.Threading.Tasks;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
+using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
+using Magnett.Automation.Core.WorkFlows.Definitions.Models;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Models;
 using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Implementations;
 using Magnett.Automation.Server.Models.Vault;
+using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.UnitTest.Fakes;
 using Magnett.Automation.Server.UnitTest.Snapshots.Fakes;
 using Microsoft.Extensions.Logging;
 using Moq;
+using Moq.Language.Flow;
 using Xunit;
 
 namespace Magnett.Automation.Server.UnitTest.Implementations;
@@ -55,6 +59,8 @@ public class FlowVaultOutputTest
         new DateTime(2027, 1, 2, 3, 4, 5, DateTimeKind.Utc).AddTicks(1234567),
         new DateTimeOffset(2027, 1, 2, 3, 4, 5, TimeSpan.FromHours(2)),
         new TimeSpan(1, 2, 3, 4, 5),
+        new DateOnly(2027, 1, 2),
+        new TimeOnly(3, 4, 5).Add(TimeSpan.FromTicks(1234567)),
         OrderStatus.Closed,
         (OrderStatus)42,
         AttributeTargets.Class | AttributeTargets.Method,
@@ -284,7 +290,7 @@ public class FlowVaultOutputTest
 
         // Assert
         Assert.Equal(KeyValuePair.Create<string, object?>("buyer", "Ana"), Assert.Single(output.Values));
-        Assert.Single(_logger.Invocations, invocation => invocation.Arguments[0] is LogLevel.Warning);
+        AssertOneWarning();
     }
 
     [Fact]
@@ -403,6 +409,110 @@ public class FlowVaultOutputTest
         Assert.Contains("purged", result.ErrorMessage);
     }
 
+    [Fact]
+    public async Task SaveInstanceAsync_WhenDeclaredPathIsOmitted_SucceedsKeepsOthersAndLogsWarning()
+    {
+        // AC-012
+        // Arrange: the context has no field "order".
+        _harness.DeclareOutput([Order, Total], [VaultHarness.Buyer]);
+        var instance = await _harness.CreateAsync("Ana");
+
+        // Act
+        await _harness.SavedAsync(instance, FlowState.Completed);
+
+        // Assert
+        Assert.Equal(FlowState.Completed, (await _harness.StoredAsync(instance.Flow.Id)).State);
+        Assert.Equal(
+            KeyValuePair.Create<string, object?>("buyer", "Ana"),
+            Assert.Single((await OutputAsync(instance)).Values));
+        AssertOneWarning();
+    }
+
+    [Fact]
+    public async Task SaveInstanceAsync_WhenDefinitionCannotBeLoaded_SucceedsWithEmptyOutputAndLogsWarning()
+    {
+        // AC-013
+        // Arrange
+        _harness.DeclareOutput([VaultHarness.Buyer]);
+        var instance = await _harness.CreateAsync("Ana");
+        SetupDefinitionLoad().ReturnsAsync(Result<IFlowDefinition>.Failure("The definition is gone"));
+
+        // Act
+        await _harness.SavedAsync(instance, FlowState.Completed);
+
+        // Assert
+        await AssertCompletedWithoutOutputAsync(instance);
+        AssertOneWarning();
+    }
+
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(TaskCanceledException))] // A timeout of the repository, not a cancelled save.
+    public async Task SaveInstanceAsync_WhenDefinitionRepositoryThrows_SucceedsWithEmptyOutputAndLogsWarning(Type exceptionType)
+    {
+        // FR-006
+        // Arrange
+        _harness.DeclareOutput([VaultHarness.Buyer]);
+        var instance = await _harness.CreateAsync("Ana");
+        SetupDefinitionLoad().ThrowsAsync(Assert.IsAssignableFrom<Exception>(Activator.CreateInstance(exceptionType)));
+
+        // Act
+        await _harness.SavedAsync(instance, FlowState.Completed);
+
+        // Assert
+        await AssertCompletedWithoutOutputAsync(instance);
+        AssertOneWarning();
+    }
+
+    [Fact]
+    public async Task SaveInstanceAsync_WhenCancelledWhileLoadingDefinition_ThrowsAndKeepsStoredState()
+    {
+        // FR-006: a cancelled save is not a fault of the output.
+        // Arrange
+        _harness.DeclareOutput([VaultHarness.Buyer]);
+        var instance = await _harness.CreateAsync("Ana");
+        using var cancellation = new CancellationTokenSource();
+        SetupDefinitionLoad().Returns(() =>
+        {
+            cancellation.Cancel();
+            return Task.FromCanceled<Result<IFlowDefinition>>(cancellation.Token);
+        });
+
+        // Act
+        var save = () => _harness.Vault.SaveInstanceAsync(instance, FlowState.Completed, cancellation.Token);
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(save);
+        Assert.Equal(FlowState.Running, (await _harness.StoredAsync(instance.Flow.Id)).State);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("throws")]
+    public async Task SaveInstanceAsync_WhenOutputPathsIsNullOrThrows_SucceedsWithEmptyOutputAndLogsWarning(string fault)
+    {
+        // AC-025
+        // Arrange
+        var instance = await _harness.CreateAsync("Ana");
+        var outputPaths = _harness.Definition.SetupGet(x => x.OutputPaths);
+        if (fault == "null")
+        {
+            // The null breaks the contract on purpose: a mock or an implementer can do it.
+            outputPaths.Returns((IReadOnlyList<FlowOutputPath>)null!);
+        }
+        else
+        {
+            outputPaths.Throws<InvalidOperationException>();
+        }
+
+        // Act
+        await _harness.SavedAsync(instance, FlowState.Completed);
+
+        // Assert
+        await AssertCompletedWithoutOutputAsync(instance);
+        AssertOneWarning();
+    }
+
     private static string Payload(string entries) => $$"""{"formatVersion":1,"values":[{{entries}}]}""";
 
     private static string EnumEntry(string? type, string? assembly, string value) =>
@@ -437,6 +547,24 @@ public class FlowVaultOutputTest
         var instance = await _harness.CreateInStateAsync(FlowState.Completed);
         _harness.Repository.AlterGetResult = record => record with { OutputPayload = Encoding.UTF8.GetBytes(payload) };
         return instance.Flow.Id;
+    }
+
+    private ISetup<IFlowDefinitionRepository, Task<Result<IFlowDefinition>>> SetupDefinitionLoad()
+    {
+        return _harness.DefinitionRepository.Setup(x => x.GetAsync(
+            VaultHarness.DefinitionKey, VaultHarness.DefinitionVersion, It.IsAny<CancellationToken>()));
+    }
+
+    private async Task AssertCompletedWithoutOutputAsync(FlowInstance instance)
+    {
+        var stored = await _harness.StoredAsync(instance.Flow.Id);
+        Assert.Equal(FlowState.Completed, stored.State);
+        Assert.Null(stored.OutputPayload);
+    }
+
+    private void AssertOneWarning()
+    {
+        Assert.Single(_logger.Invocations, invocation => invocation.Arguments[0] is LogLevel.Warning);
     }
 
     private async Task<FlowOutput> OutputAsync(FlowInstance instance)

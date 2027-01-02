@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
@@ -32,6 +33,8 @@ namespace Magnett.Automation.Server.Implementations;
 /// Use EmitEventAsync&lt;TEvent&gt; to emit events for state changes and operations.
 /// The vault keeps no state machine in memory: each state change builds a transient machine.
 /// Instances are stored only through <see cref="IFlowInstanceRepository"/>, as encrypted snapshots.
+/// A finished instance also keeps the output that its definition declares. The output is stored in
+/// clear text and survives a purge.
 /// </summary>
 public class FlowVault : EventEmitterEntity, IFlowVault
 {
@@ -425,26 +428,53 @@ public class FlowVault : EventEmitterEntity, IFlowVault
     /// Reads the output that the definition of the instance declares from the context that is being saved.
     /// It does not use the current node, so a flow that stopped on an exception has an output too.
     /// </summary>
+    /// <remarks>
+    /// A fault of the output never fails the save: it is logged, and what cannot be read is not stored.
+    /// Only the cancellation of the save itself is thrown.
+    /// </remarks>
     /// <returns>The clear payload to store, or null when there is no value to store.</returns>
     private async Task<byte[]?> CaptureOutputAsync(IFlow flow, FlowInstanceRecord stored, CancellationToken ct)
     {
-        var definitionResult = await _definitions.GetAsync(stored.DefinitionKey, stored.DefinitionVersion, ct);
-        if (definitionResult.IsFailure)
+        try
         {
+            var definitionResult = await _definitions.GetAsync(stored.DefinitionKey, stored.DefinitionVersion, ct);
+
+            // OutputPaths is not nullable, but an implementer or a mock can still return null.
+            if (definitionResult.IsFailure || definitionResult.Value.OutputPaths is not { } outputPaths)
+            {
+                _logger.LogWarning(
+                    definitionResult.Exception,
+                    "Saving workflow instance {FlowId} without output, because its output declaration could not be loaded: {Reason}",
+                    flow.Id,
+                    definitionResult.ErrorMessage ?? "the definition has no output declaration");
+                return null;
+            }
+
+            var output = FlowOutputReader.Read(flow.Context, outputPaths);
+            LogPathsLeftOut(flow.Id, output.Omitted, "were not found as a single value in the context");
+
+            var (payload, unsupported) = FlowOutputSerializer.Write(output.Values);
+            LogPathsLeftOut(flow.Id, unsupported, "have values that cannot be stored");
+
+            return payload;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Saving workflow instance {FlowId} without output, because reading it failed", flow.Id);
             return null;
         }
+    }
 
-        var output = FlowOutputReader.Read(flow.Context, definitionResult.Value.OutputPaths);
-        var (payload, unsupported) = FlowOutputSerializer.Write(output.Values);
-        if (unsupported.Count > 0)
+    private void LogPathsLeftOut(Guid id, IReadOnlyList<string> paths, string reason)
+    {
+        if (paths.Count > 0)
         {
             _logger.LogWarning(
-                "The output of workflow instance {FlowId} was stored without {Paths}, whose values cannot be stored",
-                flow.Id,
-                string.Join(", ", unsupported));
+                "Saving the output of workflow instance {FlowId} without {Paths}, which {Reason}",
+                id,
+                string.Join(", ", paths),
+                reason);
         }
-
-        return payload;
     }
 
     private async Task<Result<FlowInstance>?> CheckSavePreconditionsAsync(
