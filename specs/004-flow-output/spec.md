@@ -35,6 +35,9 @@ host developers who read what a finished flow produced.
   spec.
 - Exit codes of a sub-flow.
 - Retention policies or removing the output of an instance.
+- Encrypting the output. A future option, for example an `encryptOutput` flag
+  in the flow declaration, may encrypt it like the snapshot. It needs its own
+  spec and is not closed by this one.
 - Releasing the Server: it stays `0.1.0` until a SaaS or SaaS skeleton exists.
 
 ## User stories
@@ -67,8 +70,11 @@ host developers who read what a finished flow produced.
   flow finishes. A finished instance with no stored output (created before this
   change, or with no declaration) returns an empty output as a success.
 - FR-005: `PurgeInstanceAsync` keeps the stored output.
-- FR-006: the output is stored in clear (not encrypted) next to the summary.
-  See OQ-004.
+- FR-006: the output is stored in clear (not encrypted) next to the summary, so
+  it can be read and listed without a key. Declaring a field as output is the
+  decision that its value may be readable and may survive a purge, so a host
+  must not declare secrets as output. The XML docs of the declaration and
+  `docs/` state this warning.
 - FR-007: the definition formats that persist definitions (the file repository)
   carry the output declaration, and an old file without it loads with an empty
   output.
@@ -147,10 +153,10 @@ entries. Classification to confirm in the plan:
       instance and names the state. Decided on 2026-12-26. A success with an
       empty or partial output was rejected: it would hide a flow that is still
       running, or force the snapshot to be opened on every call.
-- [ ] OQ-004: Clear or encrypted output (D-5 of 003 encrypts the snapshot).
-      Today FR-006 says clear, so the output can be read and listed without a
-      key, and the host must not declare secrets as output. Think it through
-      before approval.
+- [x] OQ-004: the output is stored in clear. Decided on 2026-12-26 (option A).
+      The host must not declare secrets as output, and the spec and docs say
+      so. An opt-in encryption (for example an `encryptOutput` flag in the
+      flow declaration) is a possible later option, out of scope here.
 - [ ] OQ-005: Does the Core flow runtime need the output too (a read on `IFlow`
       once finished), or only the Server?
 
@@ -166,3 +172,5 @@ entries. Classification to confirm in the plan:
 - 2026-12-26: OQ-002 resolved: typed field paths, no `root` element.
 - 2026-12-26: OQ-003 resolved: a failed `Result` for unfinished instances
   (FR-004, AC-010, AC-011).
+- 2026-12-26: OQ-004 resolved: the output is stored in clear, with a written
+  warning (FR-006); optional encryption is out of scope.
