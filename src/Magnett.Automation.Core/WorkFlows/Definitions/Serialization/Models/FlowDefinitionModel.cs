@@ -9,5 +9,8 @@ public class FlowDefinitionModel
     public string InitialNode { get; set; } = string.Empty;
     public List<NodeDefinitionModel> Nodes { get; set; } = new();
     public List<NodeLinkModel> Links { get; set; } = new();
+
+    /// <summary>The declared output paths. A file without this property declares none.</summary>
+    public List<FlowOutputPathModel> Output { get; set; } = new();
 }
 

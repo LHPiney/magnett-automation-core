@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.WorkFlows.Definitions.Collections;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
+using Magnett.Automation.Core.WorkFlows.Definitions.Models;
 using Magnett.Automation.Core.WorkFlows.Definitions.Serialization.Models;
 
 namespace Magnett.Automation.Core.WorkFlows.Definitions.Serialization;
@@ -38,8 +40,30 @@ internal static class FlowDefinitionModelMapper
                     ToNodeKey   = Encode(l.ToNodeKey),
                     Code        = l.Code
                 })
+                .ToList(),
+            Output = definition.OutputPaths
+                .Select(path => new FlowOutputPathModel
+                {
+                    Fields = path.Names
+                        .Select(name => new FlowOutputFieldModel { Name = name.Name, Scope = name.Scope })
+                        .ToList()
+                })
                 .ToList()
         };
+    }
+
+    /// <summary>
+    /// Maps the output paths of a model, keeping their order. A null list is an empty declaration and a
+    /// null scope is <c>default</c>. A null or empty field name cannot be a <see cref="CommonNamedKey"/>
+    /// and throws <see cref="ArgumentNullException"/>; the validator reports it before the mapper runs.
+    /// </summary>
+    public static IReadOnlyList<FlowOutputPath> ToOutputPaths(IEnumerable<FlowOutputPathModel>? paths)
+    {
+        return (paths ?? [])
+            .Select(path => new FlowOutputPath(
+                (path.Fields ?? [])
+                .Select(field => CommonNamedKey.Create(field.Name, field.Scope ?? "default"))))
+            .ToList();
     }
 
     private static string Encode(CommonNamedKey key)
@@ -75,7 +99,7 @@ internal static class FlowDefinitionModelMapper
             links.Add(link.Key, link);
         }
 
-        return FlowDefinition.Create(model.Key, model.Version, initialNode, nodes, links);
+        return FlowDefinition.Create(model.Key, model.Version, initialNode, nodes, links, ToOutputPaths(model.Output));
     }
 }
 

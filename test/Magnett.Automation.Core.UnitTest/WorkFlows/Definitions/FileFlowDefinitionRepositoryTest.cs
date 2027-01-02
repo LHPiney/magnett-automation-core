@@ -10,6 +10,7 @@ using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Collections;
 using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
+using Magnett.Automation.Core.WorkFlows.Definitions.Models;
 using Magnett.Automation.Core.WorkFlows.Definitions.Serialization.Models;
 using Magnett.Automation.Core.WorkFlows.Definitions.Validation;
 using Moq;
@@ -247,6 +248,66 @@ public class FileFlowDefinitionRepositoryTest : FlowDefinitionRepositoryContract
         Assert.True(stored.HasNode("Mid"));
         Assert.True(stored.HasLink("zeta", "ok"));
         Assert.True(stored.HasLink("alpha", "ok"));
+    }
+
+    [Fact]
+    public async Task AddAsync_ThenGetAsync_WhenDefinitionHasOutput_ReturnsSameOutputPaths()
+    {
+        var nodes = NodeDefinitionList.Create();
+        nodes.Add("start", NodeDefinition.Create<NodeFake>("start"));
+        FlowOutputPath[] output =
+        [
+            new([CommonNamedKey.Create("order")]),
+            new([CommonNamedKey.Create("order"), CommonNamedKey.Create("buyer", "sub")])
+        ];
+        var repository = CreateRepository();
+
+        await repository.AddAsync(FlowDefinition.Create("order", 1, "start", nodes, NodeLinkList.Create(), output));
+        var result = await repository.GetAsync("order", 1);
+
+        var stored = Assert.IsAssignableFrom<IFlowDefinition>(result.Value);
+        Assert.Equal(output, stored.OutputPaths);
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenFileHasNoOutput_ReturnsEmptyOutputPaths()
+    {
+        WriteFile("order", "1.json", ValidJson("order", 1));
+        var repository = CreateRepository();
+
+        var result = await repository.GetAsync("order", 1);
+
+        Assert.Empty(Assert.IsAssignableFrom<IFlowDefinition>(result.Value).OutputPaths);
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenFileHasOutputWrittenByHand_ReturnsItWithDefaultScope()
+    {
+        WriteFile("order", "1.json", ValidJson("order", 1).Replace(
+            "\"links\": []",
+            "\"links\": [], \"output\": [ { \"fields\": [ { \"name\": \"order\", \"scope\": \"default\" }, { \"name\": \"buyer\" } ] } ]"));
+        var repository = CreateRepository();
+
+        var result = await repository.GetAsync("order", 1);
+
+        var path = Assert.Single(Assert.IsAssignableFrom<IFlowDefinition>(result.Value).OutputPaths);
+        Assert.Equal("order.buyer", path.Key);
+    }
+
+    [Theory]
+    [InlineData("[ { \"fields\": [ { \"name\": \"a.b\" } ] } ]")]
+    [InlineData("[ { \"fields\": [ { \"name\": \"\" } ] } ]")]
+    [InlineData("[ { \"fields\": [ { \"name\": \"a\" } ] }, { \"fields\": [ { \"name\": \"a\" } ] } ]")]
+    [InlineData("[ { \"fields\": [] } ]")]
+    public async Task GetAsync_WhenFileHasInvalidOutput_ReturnsFailureWithInvalidFlowDefinitionSchemaException(string output)
+    {
+        WriteFile("order", "1.json", ValidJson("order", 1).Replace("\"links\": []", "\"links\": [], \"output\": " + output));
+        var repository = CreateRepository();
+
+        var result = await repository.GetAsync("order", 1);
+
+        Assert.True(result.IsFailure);
+        Assert.IsType<InvalidFlowDefinitionSchemaException>(result.Exception);
     }
 
     [Fact]

@@ -3,7 +3,9 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.UnitTest.WorkFlows.Fakes;
 using Magnett.Automation.Core.WorkFlows.Definitions.Collections;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
+using Magnett.Automation.Core.WorkFlows.Definitions.Models;
 using Magnett.Automation.Core.WorkFlows.Definitions.Serialization;
+using Magnett.Automation.Core.WorkFlows.Definitions.Serialization.Models;
 using Xunit;
 
 namespace Magnett.Automation.Core.UnitTest.WorkFlows.Definitions.Serialization;
@@ -84,5 +86,48 @@ public class FlowDefinitionModelMapperTest
         Assert.Equal(new[] { "a.start", "b.start", "end" }, model.Nodes.Select(n => n.Key));
         Assert.Equal("a.start", Assert.Single(model.Links).FromNodeKey);
         Assert.Equal("end", model.Links[0].ToNodeKey);
+    }
+
+    [Fact]
+    public void ToModel_ThenToFlowDefinition_KeepsOutputInDeclarationOrder()
+    {
+        var definition = FlowDefinition.Create(
+            "order", 1, "alpha",
+            BuildNodes(),
+            NodeLinkList.Create(),
+            [
+                new FlowOutputPath([CommonNamedKey.Create("zeta")]),
+                new FlowOutputPath([CommonNamedKey.Create("order"), CommonNamedKey.Create("buyer", "sub")]),
+                new FlowOutputPath([CommonNamedKey.Create("alpha")])
+            ]);
+
+        var model = FlowDefinitionModelMapper.ToModel(definition);
+        var restored = FlowDefinitionModelMapper.ToFlowDefinition(model);
+
+        Assert.Equal(new[] { "zeta", "order.buyer", "alpha" }, model.Output.Select(p => string.Join('.', p.Fields.Select(f => f.Name))));
+        Assert.Equal("sub", model.Output[1].Fields[1].Scope);
+        Assert.Equal("default", model.Output[0].Fields[0].Scope);
+        Assert.Equal(definition.OutputPaths, restored.OutputPaths);
+    }
+
+    [Fact]
+    public void ToFlowDefinition_WhenOutputIsNullOrScopeMissing_UsesEmptyListAndDefaultScope()
+    {
+        var model = FlowDefinitionModelMapper.ToModel(BuildDefinition());
+        model.Output = null!;
+
+        var withoutOutput = FlowDefinitionModelMapper.ToFlowDefinition(model);
+        model.Output = [new FlowOutputPathModel { Fields = [new FlowOutputFieldModel { Name = "a", Scope = null! }] }];
+        var withNullScope = FlowDefinitionModelMapper.ToFlowDefinition(model);
+
+        Assert.Empty(withoutOutput.OutputPaths);
+        Assert.Equal("default", Assert.Single(Assert.Single(withNullScope.OutputPaths).Names).Scope);
+    }
+
+    private static NodeDefinitionList BuildNodes()
+    {
+        var nodes = NodeDefinitionList.Create();
+        nodes.Add("alpha", NodeDefinition.Create<NodeFake>("alpha"));
+        return nodes;
     }
 }
