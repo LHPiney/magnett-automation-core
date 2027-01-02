@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
+using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
+using Magnett.Automation.Core.WorkFlows.Definitions.Serialization;
 using Magnett.Automation.Core.WorkFlows.Definitions.Serialization.Models;
 
 namespace Magnett.Automation.Core.WorkFlows.Definitions.Validation.Implementations;
@@ -83,7 +85,23 @@ public class FlowDefinitionValidator : IFlowDefinitionValidator
             }
         }
 
-        return Result.Success();
+        return ValidateOutput(model);
+    }
+
+    private static Result ValidateOutput(FlowDefinitionModel model)
+    {
+        var fault = HasUnnamedOutputField(model)
+            ? new InvalidFlowDefinitionSchemaException("An output path has a missing or empty field name.")
+            : FlowOutputRule.Validate(FlowDefinitionModelMapper.ToOutputPaths(model.Output));
+
+        return fault == null ? Result.Success() : Result.Failure(fault.Message, fault);
+    }
+
+    // A null or empty name cannot become a key, so it is reported here and never reaches the mapper.
+    private static bool HasUnnamedOutputField(FlowDefinitionModel model)
+    {
+        return (model.Output ?? [])
+            .Any(path => path == null || (path.Fields ?? []).Any(field => string.IsNullOrEmpty(field?.Name)));
     }
 
     public Result ValidateReferences(FlowDefinitionModel model)

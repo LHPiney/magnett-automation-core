@@ -291,7 +291,11 @@ public class InMemoryFlowRepository : IFlowInstanceRepository
 
     private static FlowInstanceRecord Copy(FlowInstanceRecord record)
     {
-        return record with { Payload = (byte[]?)record.Payload?.Clone() };
+        return record with
+        {
+            Payload = (byte[]?)record.Payload?.Clone(),
+            OutputPayload = (byte[]?)record.OutputPayload?.Clone(),
+        };
     }
 
     private static FlowInstanceSummary ToSummary(FlowInstanceRecord record)

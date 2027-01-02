@@ -1,0 +1,16 @@
+{
+  "key": "flow-output",
+  "version": 1,
+  "initialNode": "FillOrder",
+  "nodes": [
+    {
+      "key": "FillOrder",
+      "nodeType": "Magnett.Automation.Core.IntegrationTest.WorkFlows.FlowOutputIntegrationTest+FillOrderNode, Magnett.Automation.Core.IntegrationTest"
+    }
+  ],
+  "links": [],
+  "output": [
+    { "fields": [ { "name": "order" }, { "name": "buyer" } ] },
+    { "fields": [ { "name": "status", "scope": "default" } ] }
+  ]
+}

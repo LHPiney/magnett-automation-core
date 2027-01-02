@@ -1,5 +1,6 @@
 ﻿using System.Threading;
 using Magnett.Automation.Core.Commons;
+using Magnett.Automation.Core.WorkFlows.Runtimes.Models;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 
@@ -45,6 +46,14 @@ public class Flow : IFlow
 
     /// <inheritdoc cref="IFlow.CurrentNodeKey"/>
     public CommonNamedKey? CurrentNodeKey => _flowRunner.CurrentNodeKey;
+
+    /// <inheritdoc cref="IFlow.GetOutput"/>
+    public Result<FlowOutput> GetOutput()
+    {
+        return CurrentNodeKey is null
+            ? FlowOutputReader.Read(Context, _flowRunner.OutputPaths)
+            : Result<FlowOutput>.Failure($"The flow [{Id}] has not finished, so it has no output yet.");
+    }
 
     #endregion
 

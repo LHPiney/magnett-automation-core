@@ -41,6 +41,9 @@
       <None Include="WorkFlows\Definitions\saga-pattern.json">
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       </None>
+      <None Include="WorkFlows\Definitions\flow-output.json">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </None>
     </ItemGroup>
 
 </Project>

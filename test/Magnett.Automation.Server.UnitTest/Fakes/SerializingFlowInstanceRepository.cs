@@ -35,7 +35,8 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
 
     private sealed record RecordRow(
         string Id, string State, string DefinitionKey, int DefinitionVersion, long Revision,
-        long CreatedTicks, long UpdatedTicks, long? PurgedTicks, string KeyId, string? PayloadBase64);
+        long CreatedTicks, long UpdatedTicks, long? PurgedTicks, string KeyId, string? PayloadBase64,
+        string? OutputBase64);
 
     private sealed record TransitionRow(string Id, string? PreviousState, string NewState, long Revision, long ChangedTicks);
 
@@ -317,7 +318,8 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
     private static string ToJson(FlowInstanceRecord r) => JsonSerializer.Serialize(new RecordRow(
         KeyOf(r.InstanceId), r.State.Name, r.DefinitionKey, r.DefinitionVersion, r.Revision,
         r.CreatedAt.Ticks, r.UpdatedAt.Ticks, r.PurgedAt?.Ticks, r.KeyId,
-        r.Payload is null ? null : Convert.ToBase64String(r.Payload)));
+        r.Payload is null ? null : Convert.ToBase64String(r.Payload),
+        r.OutputPayload is null ? null : Convert.ToBase64String(r.OutputPayload)));
 
     private static FlowInstanceRecord RecordFrom(string json)
     {
@@ -325,7 +327,8 @@ public sealed class SerializingFlowInstanceRepository : IFlowInstanceRepository
         return new FlowInstanceRecord(
             Guid.ParseExact(row.Id, "N"), StateFrom(row.State), row.DefinitionKey, row.DefinitionVersion, row.Revision,
             Utc(row.CreatedTicks), Utc(row.UpdatedTicks), row.PurgedTicks is { } purged ? Utc(purged) : null,
-            row.KeyId, row.PayloadBase64 is null ? null : Convert.FromBase64String(row.PayloadBase64));
+            row.KeyId, row.PayloadBase64 is null ? null : Convert.FromBase64String(row.PayloadBase64),
+            row.OutputBase64 is null ? null : Convert.FromBase64String(row.OutputBase64));
     }
 
     private static string ToJson(FlowInstanceTransition t) => JsonSerializer.Serialize(new TransitionRow(

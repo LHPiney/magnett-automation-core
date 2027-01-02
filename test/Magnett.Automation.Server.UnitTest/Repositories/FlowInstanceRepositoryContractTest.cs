@@ -43,7 +43,8 @@ public abstract class FlowInstanceRepositoryContractTest
         int createdMinutes = 0,
         int updatedMinutes = 0,
         byte[]? payload = null,
-        long revision = 1)
+        long revision = 1,
+        byte[]? outputPayload = null)
     {
         return new FlowInstanceRecord(
             id ?? InstanceId,
@@ -55,7 +56,8 @@ public abstract class FlowInstanceRepositoryContractTest
             At(updatedMinutes),
             null,
             "A",
-            payload ?? new byte[] { 1, 2, 3, 4 });
+            payload ?? new byte[] { 1, 2, 3, 4 },
+            outputPayload);
     }
 
     private static FlowInstanceTransition CreationOf(FlowInstanceRecord record)
@@ -272,6 +274,36 @@ public abstract class FlowInstanceRepositoryContractTest
 
         var stored = await _repository.GetAsync(InstanceId, CancellationToken.None);
         Assert.Equal(new byte[] { 5, 6 }, stored.Value!.Payload);
+    }
+
+    [Fact]
+    public async Task AddAsync_ThenGetAsync_ReturnsOutputPayloadCopy()
+    {
+        // AC-020
+        var output = new byte[] { 7, 8, 9 };
+        await AddedAsync(NewRecord(outputPayload: output));
+        output[0] = 99;
+
+        var first = await _repository.GetAsync(InstanceId, CancellationToken.None);
+        first.Value!.OutputPayload![0] = 98;
+        var second = await _repository.GetAsync(InstanceId, CancellationToken.None);
+
+        Assert.Equal(new byte[] { 7, 8, 9 }, second.Value!.OutputPayload);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenOutputPayloadGiven_StoresItAsGiven()
+    {
+        // AC-020
+        await AddedAsync(NewRecord(outputPayload: new byte[] { 7 }));
+
+        await _repository.UpdateAsync(NewRecord(outputPayload: new byte[] { 5, 6 }), 1, null, CancellationToken.None);
+        var written = await _repository.GetAsync(InstanceId, CancellationToken.None);
+        await _repository.UpdateAsync(NewRecord(), 2, null, CancellationToken.None);
+        var cleared = await _repository.GetAsync(InstanceId, CancellationToken.None);
+
+        Assert.Equal(new byte[] { 5, 6 }, written.Value!.OutputPayload);
+        Assert.Null(cleared.Value!.OutputPayload);
     }
 
     // UpdateAsync

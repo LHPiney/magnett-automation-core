@@ -7,6 +7,7 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.WorkFlows.Definitions;
+using Magnett.Automation.Core.WorkFlows.Definitions.Builders;
 using Magnett.Automation.Core.WorkFlows.Definitions.Implementations;
 using Magnett.Automation.Server.Implementations;
 using Magnett.Automation.Server.Models.Storage;
@@ -14,6 +15,7 @@ using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Paging;
 using Magnett.Automation.Server.Repositories;
 using Magnett.Automation.Server.Repositories.Implementations;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -32,14 +34,20 @@ public sealed class VaultHarness
     public static readonly CommonNamedKey SecondKey = CommonNamedKey.Create("Second");
     public static readonly ContextField<string> Buyer = ContextField<string>.WithName("buyer");
 
-    public VaultHarness(IFlowInstanceRepository? store = null)
+    public VaultHarness(IFlowInstanceRepository? store = null, Mock<ILogger<FlowVault>>? logger = null)
     {
         Store = store ?? InMemoryFlowRepository.Create();
         Repository = new ObservedFlowInstanceRepository(Store);
         DefinitionRepository
             .Setup(x => x.GetAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => Result<IFlowDefinition>.Success(Definition.Object));
-        Vault = new FlowVault(DefinitionRepository.Object, Repository, Keys, Bus.Object, NullLogger<FlowVault>.Instance, Time);
+        Vault = new FlowVault(
+            DefinitionRepository.Object,
+            Repository,
+            Keys,
+            Bus.Object,
+            logger?.Object ?? NullLogger<FlowVault>.Instance,
+            Time);
     }
 
     public Mock<IFlowDefinitionRepository> DefinitionRepository { get; } = new();
@@ -63,12 +71,30 @@ public sealed class VaultHarness
         var definition = new Mock<IFlowDefinition>();
         definition.SetupGet(x => x.Key).Returns(CommonNamedKey.Create(DefinitionKey));
         definition.SetupGet(x => x.Version).Returns(DefinitionVersion);
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.SetupGet(x => x.InitialNode).Returns(StartKey);
         definition.Setup(x => x.HasNode(It.IsAny<CommonNamedKey>()))
             .Returns((CommonNamedKey key) => key == StartKey || key == SecondKey);
         definition.Setup(x => x.GetNode(StartKey)).Returns(NodeDefinition.Create<NodeFake>(StartKey));
         definition.Setup(x => x.GetNode(SecondKey)).Returns(NodeDefinition.Create<NodeFake>(SecondKey));
         return definition;
+    }
+
+    /// <summary>
+    /// Makes the definition declare an output. The paths come from a real definition, so they are
+    /// what <see cref="FlowDefinitionBuilder.WithOutput"/> gives for the same fields.
+    /// </summary>
+    /// <param name="paths">The fields of each path, from the root context.</param>
+    public void DeclareOutput(params CommonNamedKey[][] paths)
+    {
+        var builder = FlowDefinitionBuilder.Create(DefinitionKey, DefinitionVersion);
+        builder.WithInitialNode<NodeFake>(StartKey);
+        foreach (var path in paths)
+        {
+            builder.WithOutput(path);
+        }
+
+        Definition.SetupGet(x => x.OutputPaths).Returns(builder.BuildDefinition().OutputPaths);
     }
 
     public Context NewContext(string? buyer = null)

@@ -72,7 +72,11 @@ v.2.0.0 (Unreleased)
 - Breaking: FlowRunner.Create has a new overload that takes a start node key, and Machine.CreateAsync has a new overload that takes an initial state. A literal null as the second argument becomes ambiguous; name the parameter.
 - Breaking: FlowRunner.Start checks a pending pause request before each node. Its signature is unchanged; the behaviour changes only when a pause is pending.
 - Added: Flow.Create(Guid id, IFlowRunner runner) keeps the id it is given.
-- Added: IFlowDefinitionRepository, InMemoryFlowDefinitionRepository, FileFlowDefinitionRepository, DefinitionNotFoundException, DefinitionAlreadyExistsException, and FlowDefinitionBuilder.Create(key, version) to build a definition with a chosen key and version.</PackageReleaseNotes>
+- Added: IFlowDefinitionRepository, InMemoryFlowDefinitionRepository, FileFlowDefinitionRepository, DefinitionNotFoundException, DefinitionAlreadyExistsException, and FlowDefinitionBuilder.Create(key, version) to build a definition with a chosen key and version.
+- Added: output declaration for flows. FlowOutputPath, FlowDefinitionBuilder.WithOutput(params CommonNamedKey[]) and the optional `output` list of the definition file declare the context fields that are the result of a flow. FlowOutput (Values and Omitted) and FlowOutputReader read it, and IFlow.GetOutput() gives it once the flow has finished. A declared field is stored in clear text by the Server: do not declare secrets.
+- Breaking: IFlowDefinition gains OutputPaths. Implementers outside this repository add the member. Migration: return an empty list. A Moq mock of IFlowDefinition must set it up, because a loose mock returns null.
+- Breaking: IFlowRunner gains OutputPaths. Implementers outside this repository add the member. Migration: return the output declaration of the definition that the runner uses. FlowRunnerBase does it.
+- Breaking: IFlow gains GetOutput(). Implementers outside this repository add the member. Migration: return a failed Result, or call FlowOutputReader.Read with the context and the declaration.</PackageReleaseNotes>
         <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     </PropertyGroup>
     <PropertyGroup Label="Package">

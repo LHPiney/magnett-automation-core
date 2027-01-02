@@ -17,7 +17,10 @@ namespace Magnett.Automation.Server.Repositories;
 /// <remarks>
 /// Not-found and conflict outcomes are failures that carry a <see cref="FlowInstanceNotFoundException"/>
 /// or a <see cref="FlowInstanceConflictException"/>; they are not thrown. Invalid arguments throw.
-/// Implementations copy payload bytes on write and on read. Run the contract test suite against
+/// Implementations copy payload bytes on write and on read. A record also carries
+/// <see cref="FlowInstanceRecord.OutputPayload"/>, clear bytes that a repository does not read: it
+/// stores them on add and on update as given (null included), returns them on read, and keeps them
+/// when a purge clears the payload. Run the contract test suite against
 /// every implementation.
 /// </remarks>
 public interface IFlowInstanceRepository

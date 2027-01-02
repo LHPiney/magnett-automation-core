@@ -1,4 +1,5 @@
 ﻿using Magnett.Automation.Core.WorkFlows.Definitions.Collections;
+using Magnett.Automation.Core.WorkFlows.Definitions.Models;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
 
 [assembly: InternalsVisibleTo("Magnett.Automation.Core.UnitTest")]
@@ -14,7 +15,8 @@ internal class  FlowDefinition : IFlowDefinition
         NodeDefinitionList nodes,
         NodeLinkList       links,
         CommonNamedKey?    key = null,
-        int                version = 1)
+        int                version = 1,
+        IReadOnlyList<FlowOutputPath>? output = null)
     {
         InitialNode = initialNode
                       ?? throw new ArgumentNullException(nameof(initialNode));
@@ -23,6 +25,7 @@ internal class  FlowDefinition : IFlowDefinition
         _links = links
                  ?? throw new ArgumentNullException(nameof(links));
         Version = version;
+        OutputPaths = output ?? [];
         Key = key ?? CommonNamedKey.Create(Guid.NewGuid().ToString());
     }
 
@@ -32,6 +35,8 @@ internal class  FlowDefinition : IFlowDefinition
     public int Version { get; } = 1;
 
     public CommonNamedKey InitialNode { get; }
+
+    public IReadOnlyList<FlowOutputPath> OutputPaths { get; }
 
     public bool HasNode(CommonNamedKey nodeKey)
     {
@@ -90,14 +95,16 @@ internal class  FlowDefinition : IFlowDefinition
     /// <param name="initialNode">The initial node key.</param>
     /// <param name="nodes">The list of node definitions.</param>
     /// <param name="links">The list of node links.</param>
+    /// <param name="output">The declared output paths; null means none.</param>
     /// <returns>A new FlowDefinition instance.</returns>
     public static FlowDefinition Create(            
         CommonNamedKey     initialNode,
         NodeDefinitionList nodes,
-        NodeLinkList       links)
+        NodeLinkList       links,
+        IReadOnlyList<FlowOutputPath>? output = null)
 
     {
-        return new FlowDefinition(initialNode, nodes, links);
+        return new FlowDefinition(initialNode, nodes, links, output: output);
     }
 
     public static FlowDefinition Create(
@@ -105,9 +112,10 @@ internal class  FlowDefinition : IFlowDefinition
         int                version,
         CommonNamedKey     initialNode,
         NodeDefinitionList nodes,
-        NodeLinkList       links)
+        NodeLinkList       links,
+        IReadOnlyList<FlowOutputPath>? output = null)
 
     {
-        return new FlowDefinition(initialNode, nodes, links, CommonNamedKey.Create(key), version);
+        return new FlowDefinition(initialNode, nodes, links, CommonNamedKey.Create(key), version, output);
     }
 }

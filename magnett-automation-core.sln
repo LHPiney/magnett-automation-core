@@ -92,6 +92,11 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "003.6-events-public-api", "
 		specs\003.6-events-public-api\spec.md = specs\003.6-events-public-api\spec.md
 	EndProjectSection
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "004-flow-output", "004-flow-output", "{B243DA19-20D9-47F5-84A5-CA87D2699AC3}"
+	ProjectSection(SolutionItems) = preProject
+		specs\004-flow-output\spec.md = specs\004-flow-output\spec.md
+	EndProjectSection
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Claude", "Claude", "{6093F782-64EF-45E0-8833-3C24573E5791}"
 	ProjectSection(SolutionItems) = preProject
 		CLAUDE.md = CLAUDE.md
@@ -240,5 +245,6 @@ Global
 		{68F941EA-9F33-4693-A3E6-B94EE6BC0302} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 		{2E7AAD1A-881B-4945-BA28-B22402360B7B} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 		{1B3CAAF8-BCB4-4545-BFAB-49BA4DC43B25} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
+		{B243DA19-20D9-47F5-84A5-CA87D2699AC3} = {04D845FB-265B-4C12-99B7-DB58B131FF10}
 	EndGlobalSection
 EndGlobal
