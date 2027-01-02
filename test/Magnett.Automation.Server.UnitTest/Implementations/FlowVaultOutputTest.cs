@@ -339,6 +339,70 @@ public class FlowVaultOutputTest
         Assert.Contains("Ana", text);
     }
 
+    [Fact]
+    public async Task GetInstanceOutputAsync_WhenPurged_ReturnsSameOutputAsBeforePurge()
+    {
+        // AC-014
+        // Arrange
+        _harness.DeclareOutput([VaultHarness.Buyer], [Order, Total]);
+        var instance = await CreateWithOrderAsync("Ana", 12.50m);
+        await _harness.SavedAsync(instance, FlowState.Completed);
+        var before = await OutputAsync(instance);
+
+        // Act
+        Assert.True((await _harness.Vault.PurgeInstanceAsync(instance.Flow.Id, CancellationToken.None)).IsSuccess);
+
+        // Assert
+        var purged = await _harness.StoredAsync(instance.Flow.Id);
+        Assert.NotNull(purged.PurgedAt);
+        Assert.Null(purged.Payload);
+        var after = await OutputAsync(instance);
+        Assert.NotEmpty(before.Values);
+        Assert.Equal(before.Values.ToList(), after.Values.ToList());
+        Assert.Equal(before.Omitted, after.Omitted);
+    }
+
+    [Fact]
+    public async Task SaveInstanceAsync_WhenFinishedInstanceSavedWithSameState_KeepsStoredOutput()
+    {
+        // AC-016
+        // Arrange
+        _harness.DeclareOutput([VaultHarness.Buyer]);
+        var instance = await _harness.CreateAsync("Ana");
+        var finished = await _harness.SavedAsync(instance, FlowState.Completed);
+        var storedBefore = await _harness.StoredAsync(instance.Flow.Id);
+        await finished.Flow.Context.StoreAsync(VaultHarness.Buyer, "Bob");
+
+        // Act
+        await _harness.SavedAsync(finished, FlowState.Completed);
+
+        // Assert
+        var storedAfter = await _harness.StoredAsync(instance.Flow.Id);
+        Assert.NotNull(storedBefore.OutputPayload);
+        Assert.Equal(storedBefore.OutputPayload, storedAfter.OutputPayload);
+        Assert.Equal("Ana", (await OutputAsync(instance)).Values["buyer"]);
+    }
+
+    [Fact]
+    public async Task SaveInstanceAsync_WhenInstanceIsPurged_IsRejected()
+    {
+        // AC-014
+        // Arrange
+        _harness.DeclareOutput([VaultHarness.Buyer]);
+        var instance = await _harness.CreateAsync("Ana");
+        var finished = await _harness.SavedAsync(instance, FlowState.Completed);
+        Assert.True((await _harness.Vault.PurgeInstanceAsync(instance.Flow.Id, CancellationToken.None)).IsSuccess);
+        var purged = await _harness.StoredAsync(instance.Flow.Id);
+
+        // Act
+        var result = await _harness.Vault.SaveInstanceAsync(
+            new FlowInstance(finished.Flow, purged.Revision), FlowState.Completed, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Contains("purged", result.ErrorMessage);
+    }
+
     private static string Payload(string entries) => $$"""{"formatVersion":1,"values":[{{entries}}]}""";
 
     private static string EnumEntry(string? type, string? assembly, string value) =>
