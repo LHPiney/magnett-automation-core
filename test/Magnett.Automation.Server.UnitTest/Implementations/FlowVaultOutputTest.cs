@@ -88,8 +88,11 @@ public class FlowVaultOutputTest
         { "enum that is generic", Payload(EnumEntry("System.Collections.Generic.List`1[[System.Int32]]", "System.Private.CoreLib", "x")) },
         { "enum that is inside an open generic", Payload(EnumEntry(
             "System.Collections.Generic.Dictionary`2+KeyCollection", "System.Private.CoreLib", "x")) },
-        { "enum that does not exist", Payload(EnumEntry("No.Such.Enum", "System.Private.CoreLib", "x")) },
-        { "enum in a missing assembly", Payload(EnumEntry("No.Such.Enum", "No.Such.Assembly", "x")) },
+        { "enum in a missing assembly with a repeated key", Payload(
+            """{"key":"a","type":"int","value":1},""" + EnumEntry("No.Such.Enum", "No.Such.Assembly", "x")) },
+        { "enum in a missing assembly without key", Payload(
+            EnumEntry("No.Such.Enum", "No.Such.Assembly", "x").Replace("\"key\":\"a\",", "")) },
+        { "enum that is generic in a missing assembly", Payload(EnumEntry("No.Such.Enum`1", "No.Such.Assembly", "x")) },
         { "enum in an invalid assembly name", Payload(EnumEntry("No.Such.Enum", "a, Version=x", "x")) },
         { "enum without assembly", Payload("""{"key":"a","type":"enum","enumType":"System.DayOfWeek","value":"Monday"}""") },
         { "enum with unknown member", Payload(EnumEntry("System.DayOfWeek", "System.Private.CoreLib", "Someday")) },
@@ -331,9 +334,9 @@ public class FlowVaultOutputTest
     }
 
     [Fact]
-    public async Task GetInstanceOutputAsync_WhenPayloadNamesAssemblyThatIsNotLoaded_ReturnsFailureWithoutLoadingIt()
+    public async Task GetInstanceOutputAsync_WhenPayloadNamesAssemblyThatIsNotLoaded_ReturnsOtherValuesAndOmitsTheEnumWithoutLoadingTheAssembly()
     {
-        // FR-009: loading an assembly runs its code, so the payload must not choose one. The runtime raises
+        // AC-021, FR-009: loading an assembly runs its code, so the payload must not choose one. The runtime raises
         // Resolving when it is asked to load an assembly that it does not know, so the handler sees any attempt.
         // Arrange
         const string assemblyName = "Magnett.Automation.NotLoaded";
@@ -344,7 +347,9 @@ public class FlowVaultOutputTest
             return null;
         }
 
-        var id = await FinishedWithPayloadAsync(Payload(EnumEntry("Some.Enum", assemblyName, "x")));
+        var id = await FinishedWithPayloadAsync(Payload(
+            EnumEntry("Some.Enum", assemblyName, "x") + ""","""
+            + """{"key":"b","type":"int","value":1}"""));
         AssemblyLoadContext.Default.Resolving += RecordAttempt;
 
         // Act
@@ -360,8 +365,27 @@ public class FlowVaultOutputTest
 
         // Assert
         Assert.DoesNotContain(assemblyName, loadAttempts);
-        Assert.True(result.IsFailure);
-        Assert.IsType<FlowSnapshotException>(result.Exception);
+        var output = VaultHarness.Success(result);
+        Assert.Equal([new KeyValuePair<string, object?>("b", 1)], output.Values);
+        Assert.Equal(["a"], output.Omitted);
+    }
+
+    [Fact]
+    public async Task GetInstanceOutputAsync_WhenLoadedAssemblyLacksTheEnum_ReturnsOtherValuesAndOmitsTheEnum()
+    {
+        // AC-021
+        // Arrange
+        var id = await FinishedWithPayloadAsync(Payload(
+            EnumEntry("No.Such.Enum", "System.Private.CoreLib", "x") + ""","""
+            + """{"key":"b","type":"int","value":1}"""));
+
+        // Act
+        var result = await _harness.Vault.GetInstanceOutputAsync(id, CancellationToken.None);
+
+        // Assert
+        var output = VaultHarness.Success(result);
+        Assert.Equal([new KeyValuePair<string, object?>("b", 1)], output.Values);
+        Assert.Equal(["a"], output.Omitted);
     }
 
     [Fact]

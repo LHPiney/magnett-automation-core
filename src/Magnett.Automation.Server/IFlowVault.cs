@@ -120,8 +120,10 @@ public interface IFlowVault
     /// <para>
     /// Only simple values are stored: text, booleans, numbers, <see cref="Guid"/>, dates and times, durations and
     /// enumerations. A <see cref="DateTime"/> is stored in UTC. A declared field with a value of any other type is
-    /// left out when the instance finishes, and <see cref="FlowOutput.Omitted"/> is always empty here.
-    /// An enumeration is read only when its assembly is already loaded in the process; otherwise the read fails.
+    /// left out when the instance finishes, and <see cref="FlowOutput.Omitted"/> does not list it here.
+    /// An enumeration is readable only when its assembly is already loaded in the process, because the read never
+    /// loads one. Otherwise that value is left out, its path is listed in <see cref="FlowOutput.Omitted"/>, and the
+    /// other values are returned.
     /// </para>
     /// <para>
     /// Breaking change for implementers of <see cref="IFlowVault"/>. Migration: implement the member.
