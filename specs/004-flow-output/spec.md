@@ -120,9 +120,16 @@ host developers who read what a finished flow produced.
 - FR-009: the output is stored in clear (not encrypted) as its own field of
   `FlowInstanceRecord` (not the encrypted `Payload`), a payload that the
   repository keeps without interpreting it. An internal serializer of the Server
-  writes and reads it. It does not change `IFlowSnapshotFormat`, and a value
-  keeps its type through the round trip following the value rules of the
-  snapshot (003.1). The output can be read from the record without a key. The
+  writes and reads it. It does not change `IFlowSnapshotFormat`. A value keeps
+  its type through the round trip, but only simple values are supported: text,
+  booleans, numbers, `Guid`, dates and times, durations and enumerations. The
+  type of each stored value comes from a fixed list of simple types, or is an
+  enumeration type, and the type of any other value is never resolved from the
+  payload. A value of any other type is left out of the stored output (see the
+  edge cases). Unlike the snapshot, the payload is not encrypted or
+  authenticated, so it must never choose which type is created. Anything in the
+  payload that cannot be read makes the read fail with a `FlowSnapshotException`.
+  The output can be read from the record without a key. The
   summaries of `ListInstancesAsync` carry no output. `FlowOutput` is a Core
   model: the values keyed by the dotted path and a read-only list of omitted
   paths. Declaring a field as output is the
@@ -204,8 +211,12 @@ host developers who read what a finished flow produced.
   payload is cleared. The validation of a write still rejects a purged record,
   as before.
 - AC-021 (FR-009): Given a stored record of a finished instance, then its
-  output is readable from the record without a key, and a value keeps its type
-  after a round trip.
+  output is readable from the record without a key, and a value of each
+  supported simple type keeps its type after a round trip. Given a value of any
+  other type (for example a complex object), then its path is left out and a
+  warning is logged. Given a payload with a type name that is not in the fixed
+  list and is not an enumeration, or a corrupt payload, then reading the output
+  fails with a `FlowSnapshotException`.
 - AC-022 (FR-009): The XML docs of the output declaration and `docs/` carry the
   warning about secrets (manual check).
 - AC-023 (FR-010): Given a definition with an output declaration saved to a
@@ -256,8 +267,10 @@ entries. Classification to confirm in the plan:
 - A declared field whose value is `null`: the output keeps it as null.
 - An instance created before this change, with no output stored: reads as an
   empty output.
-- A value that the output serializer cannot represent: that path is left out
-  with a warning, and the save succeeds (FR-006).
+- A value of a type that the output does not support (a complex object, a
+  collection, any type outside the simple values and enumerations): that path is
+  left out with a warning, and the save succeeds (FR-006, FR-009). Support for
+  complex values can come later, for example with types registered by the host.
 - A definition that cannot be loaded at a finish stores an empty output, the
   same as a flow with no declaration. Only the log tells them apart.
 - A declaration with a path whose first name is a subcontext that holds no such
@@ -357,3 +370,10 @@ entries. Classification to confirm in the plan:
   design does not change (finished is still a null `CurrentNodeKey`, and the vault
   reads the context directly); FR-005, AC-008, AC-010 and OQ-010 now describe the
   runtime as it is. Approved by the maintainer.
+- 2027-01-02: found while implementing the serializer. The snapshot reader resolves
+  any type name, which is safe only because the snapshot is encrypted. The output
+  is clear and unauthenticated, so its payload must not choose types. FR-009 and
+  AC-021 now limit the output to simple values and enumerations, with the type
+  from a fixed list, and a complex value is left out like any unsupported value.
+  This narrows what FR-009 said (the value rules of the snapshot). Approved by the
+  maintainer.
