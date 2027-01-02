@@ -127,8 +127,14 @@ host developers who read what a finished flow produced.
   enumeration type, and the type of any other value is never resolved from the
   payload. A value of any other type is left out of the stored output (see the
   edge cases). Unlike the snapshot, the payload is not encrypted or
-  authenticated, so it must never choose which type is created. Anything in the
-  payload that cannot be read makes the read fail with a `FlowSnapshotException`.
+  authenticated, so it must never choose which type is created, and it never
+  makes the host load an assembly: an enumeration is resolved only in assemblies
+  that are already loaded. An enumeration whose type cannot be found that way
+  (for example right after a restart, before anything used its assembly) is left
+  out of the read output and its path is reported in `FlowOutput.Omitted`, and
+  the other values are returned. Anything else in the payload that cannot be
+  read (corrupt data, a type that is not in the fixed list and is not an
+  enumeration) makes the read fail with a `FlowSnapshotException`.
   The output can be read from the record without a key. The
   summaries of `ListInstancesAsync` carry no output. `FlowOutput` is a Core
   model: the values keyed by the dotted path and a read-only list of omitted
@@ -216,7 +222,9 @@ host developers who read what a finished flow produced.
   other type (for example a complex object), then its path is left out and a
   warning is logged. Given a payload with a type name that is not in the fixed
   list and is not an enumeration, or a corrupt payload, then reading the output
-  fails with a `FlowSnapshotException`.
+  fails with a `FlowSnapshotException`. Given an enumeration whose assembly is
+  not loaded, then reading returns the other values, its path is in `Omitted`,
+  and no assembly is loaded.
 - AC-022 (FR-009): The XML docs of the output declaration and `docs/` carry the
   warning about secrets (manual check).
 - AC-023 (FR-010): Given a definition with an output declaration saved to a
@@ -377,3 +385,8 @@ entries. Classification to confirm in the plan:
   from a fixed list, and a complex value is left out like any unsupported value.
   This narrows what FR-009 said (the value rules of the snapshot). Approved by the
   maintainer.
+- 2027-01-02: code review. An enumeration is resolved only in assemblies that are
+  already loaded, so the payload can never make the host load an assembly. Right
+  after a restart an enumeration may not be resolvable yet: that value is left
+  out of the read and reported in `Omitted`, and the rest is returned (FR-009,
+  AC-021). Approved by the maintainer.
