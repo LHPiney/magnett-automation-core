@@ -2,7 +2,7 @@
 id: 004
 parent: none
 depends-on: []
-status: in-review          # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: draft            # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -63,10 +63,11 @@ host developers who read what a finished flow produced.
   dots (`order.buyer`). The builder takes typed `ContextField<T>` so the
   compiler checks what is declared, and it stores only the names. A definition
   loaded from a file and one built with typed fields give the same output.
-- FR-003: the builder and the file loader reject an invalid declaration with a
-  typed exception of the module: a name that contains a dot, a path declared
-  twice, an empty path, and (in the builder) a last field whose type is a
-  `Context`.
+- FR-003: the builder and the file loader reject an invalid declaration with
+  `InvalidFlowDefinitionSchemaException`, the same type for the same fault: a
+  name that contains a dot, a path declared twice, an empty path, a middle
+  field of the path that is not a subcontext (builder) and a last field whose
+  type is a `Context` (builder).
 - FR-004: reading the output is a read of a `Context` plus a declaration, in
   Core and outside `Definitions`. It looks up each name in turn from the root
   context and returns a `FlowOutput`: the values keyed by the dotted path. A
@@ -75,9 +76,14 @@ host developers who read what a finished flow produced.
   context has that name (different types), or when the final value is a
   `Context`.
 - FR-005: a finished `IFlow` returns its output. `IFlow` gains that read.
-  Finished means `CurrentNodeKey` is null, which covers `Completed` and
-  `Failed`. Before it finishes (not started, running or paused), it returns a
-  failed `Result` that says the flow has not finished. `IFlowRunner` exposes the
+  Finished means `CurrentNodeKey` is null: the last node exited `Completed`, or
+  exited `Failed` with no link to follow, so the flow ended. Both give the
+  output. A node that throws leaves the flow unfinished, because the flow stays
+  on the failing node. The host marks such an instance `Failed` in the vault,
+  and the vault reads the output from the flow context (FR-006), not through
+  `IFlow`. Before it finishes (not started, running, paused or stopped by an
+  exception), `IFlow` returns a failed `Result` that says the flow has not
+  finished. `IFlowRunner` exposes the
   output declaration of its definition so that `Flow` can read it. The read of
   FR-004 is the only one: the Server uses it too.
 - FR-006: when `SaveInstanceAsync` moves an instance to `Completed` or `Failed`,
@@ -85,8 +91,12 @@ host developers who read what a finished flow produced.
   by key and version, reads the declared fields from the context of the flow
   being saved (the same context that goes into the snapshot) and stores the
   values with the instance record, in the same write as the state change. A
-  declared path that the read omits is left out of the stored output and a
-  warning is logged. If the definition cannot be loaded, the save still
+  declared path that the read omits, or whose value the format cannot
+  represent, is left out of the stored output and a warning is logged. The vault
+  reads the context with the shared read of FR-004 and does not depend on
+  `CurrentNodeKey`, so a flow that stopped on an exception and is saved as
+  `Failed` also stores its output. A declaration that is null or throws is
+  treated like a definition that cannot be loaded. If the definition cannot be loaded, the save still
   succeeds with an empty output and a warning is logged. The save never fails
   because of the output.
 - FR-007: `IFlowVault.GetInstanceOutputAsync(Guid id, CancellationToken ct)`
@@ -101,10 +111,15 @@ host developers who read what a finished flow produced.
   says that an implementer keeps the output when it clears the payload of a
   purge, and that an update of a finished instance with the same state does not
   write the output again.
-- FR-009: the output is stored in clear (not encrypted) next to the summary, as
-  a payload that the repository keeps without interpreting it. A value keeps its
-  type through the round trip, following the rules of the snapshot (003.1). The
-  output can be read and listed without a key. Declaring a field as output is the
+- FR-009: the output is stored in clear (not encrypted) as its own field of
+  `FlowInstanceRecord` (not the encrypted `Payload`), a payload that the
+  repository keeps without interpreting it. An internal serializer of the Server
+  writes and reads it. It does not change `IFlowSnapshotFormat`, and a value
+  keeps its type through the round trip following the value rules of the
+  snapshot (003.1). The output can be read from the record without a key. The
+  summaries of `ListInstancesAsync` carry no output. `FlowOutput` is a Core
+  model: the values keyed by the dotted path and a read-only list of omitted
+  paths. Declaring a field as output is the
   decision that its value may be readable and may survive a purge, so a host
   must not declare secrets as output. The XML docs of the declaration and
   `docs/` state this warning.
@@ -139,23 +154,28 @@ host developers who read what a finished flow produced.
 - AC-007 (FR-005): Given a finished `IFlow` whose definition declares an
   output, then reading the output returns the declared values of its context,
   and the same values as the vault stores for the same context.
-- AC-008 (FR-005): Given an `IFlow` that has not finished (not started, running
-  or paused), then reading the output returns a failed `Result`.
-- AC-009 (FR-005): Given an `IFlow` that finished as `Completed` and another that
-  finished as `Failed`, then both return their output.
+- AC-008 (FR-005): Given an `IFlow` that has not finished (not started, running,
+  paused or stopped by an exception in a node), then reading the output returns
+  a failed `Result`.
+- AC-009 (FR-005): Given an `IFlow` whose last node exits `Completed` and another
+  whose last node exits `Failed` with no link to follow, then both are finished
+  and both return their output.
 - AC-010 (FR-006): Given an instance whose definition declares an output, when
   it is saved as `Completed` or as `Failed`, then its stored output holds the
   declared values of the saved context, in the same write as the state change.
+  This also holds for a flow that stopped on an exception and is saved as
+  `Failed`.
 - AC-011 (FR-006): Given an instance that is saved as `Running` or `Paused`,
   then no output is stored.
 - AC-012 (FR-006): Given a declared path that the read omits, when the instance
   is saved as `Completed`, then the save succeeds, the other entries are in the
-  output and a warning is logged.
+  output and a warning is logged (checked with a logger mock and a level, not
+  the message text).
 - AC-013 (FR-006): Given a definition that cannot be loaded when the instance is
   saved as `Completed`, then the save succeeds, the output is empty and a warning
   is logged.
 - AC-014 (FR-006, FR-008): Given a finished instance saved again with the same
-  state, then its stored output is unchanged. Given a purged instance, then the
+  state, then the vault keeps its stored output. Given a purged instance, then the
   save is rejected as before.
 - AC-015 (FR-007): Given a finished instance, when `GetInstanceOutputAsync` is
   called, then it returns the stored output and does not open the snapshot
@@ -171,8 +191,9 @@ host developers who read what a finished flow produced.
 - AC-019 (FR-007): Given a finished instance with no stored output, then
   `GetInstanceOutputAsync` returns a success with an empty output.
 - AC-020 (FR-008): Given the in-memory repository, when a finished instance
-  with an output is updated and then purged, then the record still holds the
-  output and the payload is cleared.
+  with an output is purged, then the record still holds the output and the
+  payload is cleared, and the validation of a record accepts a purged record
+  with an output.
 - AC-021 (FR-009): Given a stored record of a finished instance, then its
   output is readable from the record without a key, and a value keeps its type
   after a round trip.
@@ -181,6 +202,9 @@ host developers who read what a finished flow produced.
 - AC-023 (FR-010): Given a definition with an output declaration saved to a
   file, when it is loaded again, then the declaration is the same. Given a file
   without the declaration, then it loads with an empty output.
+- AC-025 (FR-006): Given a definition whose declaration is null or throws when
+  it is read, when the instance is saved as `Completed`, then the save succeeds,
+  the output is empty and a warning is logged.
 - AC-024 (FR-011): Given a finish, a failure and a purge, then the events
   published are the same as before this change (existing event tests still
   pass).
@@ -201,13 +225,21 @@ entries. Classification to confirm in the plan:
   `ContextField<T>`, the definition file model gains an optional list, and the
   `FlowOutput` model and the shared read are new.
 - Server, breaking for implementers: `IFlowInstanceRepository` gains the output
-  in its write and read contract, and `FlowInstanceRecord` carries it. Migration
-  hint: store and return the output next to the summary, keep it on purge.
+  in its write and read contract, and `FlowInstanceRecord` carries it in a field
+  of its own. Migration hint: store and return the output next to the summary,
+  keep it on purge. The in-memory repository and the repository fakes of the
+  tests change too.
+- Server, observable behaviour: a finished instance now keeps a clear-text
+  output that survives a purge. The doc of `FlowVault` says that instances are
+  stored only as encrypted snapshots, and it is updated.
+- Core, breaking for implementers and mocks: a mock of `IFlowDefinition` must
+  return an empty declaration, not null. The vault tolerates a null one
+  (FR-006).
 - Server, breaking for implementers and mocks: `IFlowVault` gains
   `GetInstanceOutputAsync`.
 - Release notes: an entry in the Core `2.0.0` block and in the Server unreleased
-  block, with the migration hints, using the same text in `RELEASE-NOTES.MD` and
-  `PackageReleaseNotes`.
+  block (`Magnett.Automation.Server v.1.0.0 (Unreleased)`), with the migration
+  hints, using the same text in `RELEASE-NOTES.MD` and `PackageReleaseNotes`.
 
 ## Edge cases
 - A flow that fails before it writes any declared field: the output has no
@@ -215,8 +247,10 @@ entries. Classification to confirm in the plan:
 - A declared field whose value is `null`: the output keeps it as null.
 - An instance created before this change, with no output stored: reads as an
   empty output.
-- A value that the snapshot format cannot represent: same rule as the snapshot
-  (003.1).
+- A value that the output serializer cannot represent: that path is left out
+  with a warning, and the save succeeds (FR-006).
+- A definition that cannot be loaded at a finish stores an empty output, the
+  same as a flow with no declaration. Only the log tells them apart.
 - A declaration with a path whose first name is a subcontext that holds no such
   field: omitted, as any name not found.
 
@@ -256,6 +290,12 @@ entries. Classification to confirm in the plan:
       can be added later without breaking what is saved.
 - [x] OQ-008: a path that ends in a subcontext is rejected by the builder and
       omitted at read time. Decided on 2027-01-02.
+- [x] OQ-010: a finished `IFlow` covers `Completed` and a last node that exits
+      `Failed` with no link; a node that throws leaves the flow unfinished.
+      Decided on 2027-01-02 (the maintainer kept `Failed` in scope). No new
+      state is added to `IFlow`: the flow ends by the same signal, a null
+      `CurrentNodeKey`. The vault reads the context directly, so an exception
+      that the host saves as `Failed` also keeps its output.
 - [x] OQ-009: the closing of spec 003 and the README rule go in their own
       documentation pull request (#58), not in this one. Decided on 2027-01-02.
 
@@ -284,3 +324,11 @@ entries. Classification to confirm in the plan:
   (FR-004); the housekeeping of spec 003 moved to its own pull request (OQ-009);
   `IFlowRunner`, `IFlowVault` and the file model added to the API impact; no new
   event (FR-011).
+- 2027-01-02: second architect review. `IFlow` finished covers `Completed` and a
+  `Failed` exit with no link, while an exception leaves it unfinished (OQ-010,
+  FR-005, AC-008, AC-009). The output has its own record field and an internal
+  serializer (FR-009). The builder and the loader reuse
+  `InvalidFlowDefinitionSchemaException` (FR-003). Summaries carry no output.
+  The API impact lists the repository fakes, the mocks, the vault doc and the
+  Server release notes block. An unserializable value and a definition that
+  does not load are accepted edge cases. AC-025 added.
