@@ -18,6 +18,7 @@ public class InMemoryFlowDefinitionRepositoryTest : FlowDefinitionRepositoryCont
     {
         var repository = CreateRepository();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.SetupGet(d => d.Key).Returns("mock-flow");
         definition.SetupGet(d => d.Version).Returns(1);
 

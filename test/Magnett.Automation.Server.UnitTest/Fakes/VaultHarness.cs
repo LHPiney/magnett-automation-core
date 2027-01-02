@@ -61,8 +61,10 @@ public sealed class VaultHarness
     public static Mock<IFlowDefinition> NewDefinition()
     {
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.SetupGet(x => x.Key).Returns(CommonNamedKey.Create(DefinitionKey));
         definition.SetupGet(x => x.Version).Returns(DefinitionVersion);
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.SetupGet(x => x.InitialNode).Returns(StartKey);
         definition.Setup(x => x.HasNode(It.IsAny<CommonNamedKey>()))
             .Returns((CommonNamedKey key) => key == StartKey || key == SecondKey);

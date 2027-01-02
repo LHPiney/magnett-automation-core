@@ -108,6 +108,7 @@ public class FlowTest
         var eventBus = new Mock<IEventBus>();
         var initialNodeKey = CommonNamedKey.Create("InitialNode");
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode).Returns(initialNodeKey);
         definition.Setup(mock => mock.GetNode(initialNodeKey))
             .Returns(NodeDefinition.Create<NodeFake>(initialNodeKey));

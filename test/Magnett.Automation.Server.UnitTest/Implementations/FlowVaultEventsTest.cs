@@ -50,6 +50,7 @@ public class FlowVaultEventsTest
             .BuildDefinition();
         
         var mockDefinition = new Mock<IFlowDefinition>();
+        mockDefinition.SetupGet(x => x.OutputPaths).Returns([]);
         var definitionKey = CommonNamedKey.Create(key);
         mockDefinition.SetupGet(x => x.Key).Returns(definitionKey);
         mockDefinition.SetupGet(x => x.Version).Returns(version);

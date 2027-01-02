@@ -41,6 +41,7 @@ public class FlowRunnerBaseTest
     {
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
             
         Assert.Throws<ArgumentNullException>(() =>
             new FlowRunnerBaseFake(definition.Object, null!, eventBus.Object, GetLogger()));
@@ -51,6 +52,7 @@ public class FlowRunnerBaseTest
     {
         var eventBus = new Mock<IEventBus>();   
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
             
         Assert.Throws<ArgumentNullException>(() =>
             new FlowRunnerBaseFake(definition.Object, Context.Create(eventBus.Object), eventBus.Object, null!));
@@ -61,6 +63,7 @@ public class FlowRunnerBaseTest
     {
         var eventBus = new Mock<IEventBus>();   
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode)
             .Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
@@ -81,6 +84,7 @@ public class FlowRunnerBaseTest
     {
         var eventBus = new Mock<IEventBus>();   
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode)
             .Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
@@ -99,6 +103,7 @@ public class FlowRunnerBaseTest
     {
         var eventBus = new Mock<IEventBus>();   
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         var context = Context.Create(eventBus.Object);
         
         definition.Setup(mock => mock.InitialNode)
@@ -121,6 +126,7 @@ public class FlowRunnerBaseTest
     {
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         var context = Context.Create(eventBus.Object);
  
         definition.Setup(mock => mock.InitialNode)
@@ -144,6 +150,7 @@ public class FlowRunnerBaseTest
         // Arrange
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
             .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));

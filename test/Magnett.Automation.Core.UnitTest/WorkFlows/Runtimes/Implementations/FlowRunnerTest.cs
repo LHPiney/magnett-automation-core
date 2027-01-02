@@ -32,6 +32,7 @@ public class FlowRunnerTest
     public void Create_WhenContextIsNull_ThrowException()
     {
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
             
         Assert.Throws<ArgumentNullException>(() =>
             FlowRunner.Create(definition.Object, null!));
@@ -42,6 +43,7 @@ public class FlowRunnerTest
     {
         var eventBus = new Mock<IEventBus>();   
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode)
             .Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
@@ -58,6 +60,7 @@ public class FlowRunnerTest
     {
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
             .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
@@ -78,6 +81,7 @@ public class FlowRunnerTest
         // pause request, so Start runs that node and returns its exit.
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.GetNode(SecondNodeKey))
             .Returns(NodeDefinition.Create<NodeFake>(SecondNodeKey));
         var runner = FlowRunner.Create(definition.Object, Context.Create(eventBus.Object), SecondNodeKey);
@@ -95,6 +99,7 @@ public class FlowRunnerTest
         // AC-003: the running node finishes, and the next node does not start.
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
             .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
@@ -117,6 +122,7 @@ public class FlowRunnerTest
         // AC-004: the pending node runs first after resume, and the finished node does not run again.
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
             .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
@@ -143,6 +149,7 @@ public class FlowRunnerTest
         // so its absence proves the initial node did not execute.
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
             .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
@@ -162,6 +169,7 @@ public class FlowRunnerTest
         // AC-010: the pause request is cleared by the first Resume.
         var eventBus = new Mock<IEventBus>();
         var definition = new Mock<IFlowDefinition>();
+        definition.SetupGet(x => x.OutputPaths).Returns([]);
         definition.Setup(mock => mock.InitialNode).Returns(InitialNodeKey);
         definition.Setup(mock => mock.GetNode(InitialNodeKey))
             .Returns(NodeDefinition.Create<NodeFake>(InitialNodeKey));
