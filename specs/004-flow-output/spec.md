@@ -2,7 +2,7 @@
 id: 004
 parent: none
 depends-on: []
-status: in-review          # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: reviewed           # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -76,8 +76,11 @@ host developers who read what a finished flow produced.
   context has that name (different types), or when the final value is a
   `Context`.
 - FR-005: a finished `IFlow` returns its output. `IFlow` gains that read.
-  Finished means `CurrentNodeKey` is null: the last node exited `Completed`, or
-  exited `Failed` with no link to follow, so the flow ended. Both give the
+  Finished means `CurrentNodeKey` is null: the last node exited with no link to
+  follow, so the flow ended. That covers `Completed` and `Failed`, and also a
+  `Paused` or `Cancelled` exit with no link, because the runtime already treats
+  a null `CurrentNodeKey` as an ended flow. A pause requested with `Pause()`
+  keeps the pending node, so that flow is not finished. Both give the
   output. A node that throws leaves the flow unfinished, because the flow stays
   on the failing node. The host marks such an instance `Failed` in the vault,
   and the vault reads the output from the flow context (FR-006), not through
@@ -141,7 +144,8 @@ host developers who read what a finished flow produced.
   loaded from a file of names, when the same context is read, then both give
   the same output.
 - AC-004 (FR-003): Given a name with a dot, a path declared twice, an empty path
-  or a last field of type `Context`, then the builder throws a typed exception.
+  a middle field that is not a subcontext or a last field of type `Context`,
+  then the builder throws `InvalidFlowDefinitionSchemaException`.
   Given a file with a name that has a dot, a repeated path or an empty path, then
   loading it fails with a typed exception.
 - AC-005 (FR-004): Given a context that holds the declared fields, when the
@@ -159,7 +163,8 @@ host developers who read what a finished flow produced.
   a failed `Result`.
 - AC-009 (FR-005): Given an `IFlow` whose last node exits `Completed` and another
   whose last node exits `Failed` with no link to follow, then both are finished
-  and both return their output.
+  and both return their output. Given a node that exits `Paused` or `Cancelled`
+  with no link, then the flow is finished and returns its output too.
 - AC-010 (FR-006): Given an instance whose definition declares an output, when
   it is saved as `Completed` or as `Failed`, then its stored output holds the
   declared values of the saved context, in the same write as the state change.
@@ -192,8 +197,8 @@ host developers who read what a finished flow produced.
   `GetInstanceOutputAsync` returns a success with an empty output.
 - AC-020 (FR-008): Given the in-memory repository, when a finished instance
   with an output is purged, then the record still holds the output and the
-  payload is cleared, and the validation of a record accepts a purged record
-  with an output.
+  payload is cleared. The validation of a write still rejects a purged record,
+  as before.
 - AC-021 (FR-009): Given a stored record of a finished instance, then its
   output is readable from the record without a key, and a value keeps its type
   after a round trip.
@@ -202,12 +207,12 @@ host developers who read what a finished flow produced.
 - AC-023 (FR-010): Given a definition with an output declaration saved to a
   file, when it is loaded again, then the declaration is the same. Given a file
   without the declaration, then it loads with an empty output.
-- AC-025 (FR-006): Given a definition whose declaration is null or throws when
-  it is read, when the instance is saved as `Completed`, then the save succeeds,
-  the output is empty and a warning is logged.
 - AC-024 (FR-011): Given a finish, a failure and a purge, then the events
   published are the same as before this change (existing event tests still
   pass).
+- AC-025 (FR-006): Given a definition whose declaration is null or throws when
+  it is read, when the instance is saved as `Completed`, then the save succeeds,
+  the output is empty and a warning is logged.
 
 ## API impact
 Public API changes in Core and in the Server. The Server has no stable release
@@ -332,3 +337,8 @@ entries. Classification to confirm in the plan:
   The API impact lists the repository fakes, the mocks, the vault doc and the
   Server release notes block. An unserializable value and a definition that
   does not load are accepted edge cases. AC-025 added.
+- 2027-01-02: third architect review, no blockers. Finished also covers a `Paused`
+  or `Cancelled` exit with no link (FR-005, AC-009); AC-020 no longer claims that
+  validation accepts a purged record; AC-004 covers a middle field that is not a
+  subcontext. For the plan: the in-memory repository copy must clone the new
+  output payload, and the Server `PackageReleaseNotes` must match.
