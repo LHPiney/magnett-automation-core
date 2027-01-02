@@ -618,6 +618,42 @@ public class FlowVaultEventsTest
         Assert.Null(stored.Payload);
     }
 
+    [Fact]
+    public async Task GetInstanceOutputAsync_WhenCalled_PublishesNoEvent()
+    {
+        // AC-024
+        var harness = new VaultHarness();
+        harness.DeclareOutput([VaultHarness.Buyer]);
+        var completed = await harness.SavedAsync(await harness.CreateAsync("Ana"), FlowState.Completed);
+        var publishedBefore = harness.PublishedEvents().Count;
+        var localBefore = harness.Vault.LocalEvents.Count;
+
+        var result = await harness.Vault.GetInstanceOutputAsync(completed.Flow.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(publishedBefore, harness.PublishedEvents().Count);
+        Assert.Equal(localBefore, harness.Vault.LocalEvents.Count);
+    }
+
+    [Fact]
+    public async Task SaveInstanceAsync_WhenFinishedWithOutput_PublishesSameEventsAsBefore()
+    {
+        // AC-024
+        var withoutOutput = new VaultHarness();
+        await withoutOutput.SavedAsync(await withoutOutput.CreateAsync("Ana"), FlowState.Completed);
+
+        var withOutput = new VaultHarness();
+        withOutput.DeclareOutput([VaultHarness.Buyer]);
+        await withOutput.SavedAsync(await withOutput.CreateAsync("Ana"), FlowState.Completed);
+
+        var expected = withoutOutput.PublishedEvents().Select(e => e.GetType()).ToList();
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, withOutput.PublishedEvents().Select(e => e.GetType()).ToList());
+        Assert.Equal(
+            withoutOutput.Vault.LocalEvents.Select(e => e.GetType()).ToList(),
+            withOutput.Vault.LocalEvents.Select(e => e.GetType()).ToList());
+    }
+
     private static FlowState StateNamed(string name) => name switch
     {
         nameof(FlowState.Running) => FlowState.Running,
