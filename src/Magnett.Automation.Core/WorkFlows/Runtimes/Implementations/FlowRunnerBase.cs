@@ -4,6 +4,7 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Events;
 using Magnett.Automation.Core.Events.Implementations;
 using Magnett.Automation.Core.WorkFlows.Definitions;
+using Magnett.Automation.Core.WorkFlows.Definitions.Models;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Factories;
 using Microsoft.Extensions.Logging;
 
@@ -35,6 +36,8 @@ public abstract class FlowRunnerBase : IFlowRunner
     protected ILogger Logger { get; }
     /// <inheritdoc cref="IFlowRunner.CurrentNodeKey"/>
     public CommonNamedKey? CurrentNodeKey => NodeToRun?.Key;
+    /// <inheritdoc cref="IFlowRunner.OutputPaths"/>
+    public IReadOnlyList<FlowOutputPath> OutputPaths => Definition.OutputPaths;
 
     /// <summary>
     /// The collection of events that have been published during the flow execution.

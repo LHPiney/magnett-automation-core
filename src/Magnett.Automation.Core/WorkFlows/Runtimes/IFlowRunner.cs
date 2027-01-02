@@ -1,6 +1,7 @@
 ﻿using System.Threading;
 using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
+using Magnett.Automation.Core.WorkFlows.Definitions.Models;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes;
 
@@ -13,6 +14,12 @@ public interface IFlowRunner
     /// Key of the node that runs next, or null when the flow has finished.
     /// </summary>
     public CommonNamedKey? CurrentNodeKey { get; }
+
+    /// <summary>
+    /// Output declaration of the flow definition, in declaration order. Empty when the definition
+    /// declares no output, never null.
+    /// </summary>
+    public IReadOnlyList<FlowOutputPath> OutputPaths { get; }
 
     /// <summary>
     /// Requests a pause. The node that is running finishes, and the next node does not start.

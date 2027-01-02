@@ -1,4 +1,5 @@
 ﻿using System.Threading;
+using Magnett.Automation.Core.WorkFlows.Runtimes.Models;
 
 namespace Magnett.Automation.Core.WorkFlows.Runtimes;
 
@@ -41,4 +42,19 @@ public interface IFlow
     /// Key of the node that runs next, or null when the flow has finished.
     /// </summary>
     CommonNamedKey? CurrentNodeKey { get; }
+
+    /// <summary>
+    /// Reads the output that the flow definition declares from the context of a finished flow.
+    /// </summary>
+    /// <remarks>
+    /// The flow has finished when <see cref="CurrentNodeKey"/> is null: the last node exited with no link
+    /// to follow, whatever its exit state (completed, failed, paused or cancelled). A flow that has not
+    /// started, is running, stopped on a pause request or stopped on an exception that escaped
+    /// <see cref="Run"/> has not finished. A declared field that cannot be read is not a failure: it is
+    /// reported in <see cref="FlowOutput.Omitted"/>.
+    /// </remarks>
+    /// <returns>
+    /// The output, which is empty when the definition declares none, or a failure when the flow has not finished.
+    /// </returns>
+    Result<FlowOutput> GetOutput();
 }
