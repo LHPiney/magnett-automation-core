@@ -49,6 +49,7 @@ The parent keeps its own folder and number (`003-server-v1-foundation`).
 5. **Tasks** (`spec-tasks`): write `.specs-work/NNN-short-name/tasks.md`, each task test-first and linked to FR/AC IDs.
 6. **Implement**: work on `feature/NNN-short-name` from `develop`. Tick tasks in the local file. Run `verify` before opening the pull request.
 7. **Close**: the pull request references the spec. Close the spec in the same pull request, as its last commit, once the review is finished and before the merge: set `status: implemented`, update the status in the parent's index for a child spec, and record open verifications in the spec's Changelog. If the review then asks for more changes, the spec stays `implemented` only if they are within its scope; otherwise move it back to `approved`. Do not open a separate pull request to close a spec.
+8. **Close the parent**: the pull request of the last child spec also closes its parent: status `implemented`, a Changelog entry and the deferred items written down.
 
 ## Changes after approval
 
