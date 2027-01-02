@@ -2,7 +2,7 @@
 id: 004
 parent: none
 depends-on: []
-status: approved           # draft | in-review | reviewed | approved | implemented (see specs/README.md)
+status: implemented         # draft | in-review | reviewed | approved | implemented (see specs/README.md)
 size: standard           # small | standard (see specs/README.md)
 ---
 
@@ -390,3 +390,7 @@ entries. Classification to confirm in the plan:
   after a restart an enumeration may not be resolvable yet: that value is left
   out of the read and reported in `Omitted`, and the rest is returned (FR-009,
   AC-021). Approved by the maintainer.
+- 2027-01-02: implemented. All requirements and acceptance criteria have tests (AC-022 is a
+  manual check of the docs). Known limits: an enumeration is readable only when its assembly
+  is loaded; a complex value cannot be part of the output; encrypting the output is a future
+  option.
