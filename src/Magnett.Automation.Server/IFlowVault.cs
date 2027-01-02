@@ -5,6 +5,7 @@ using Magnett.Automation.Core.Commons;
 using Magnett.Automation.Core.Contexts;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
+using Magnett.Automation.Core.WorkFlows.Runtimes.Models;
 using Magnett.Automation.Server.Exceptions;
 using Magnett.Automation.Server.Models.Vault;
 using Magnett.Automation.Server.Paging;
@@ -102,6 +103,33 @@ public interface IFlowVault
     /// <param name="ct">Cancellation token.</param>
     /// <returns>One page of history entries, or a failure.</returns>
     Task<Result<FlowInstanceHistoryPage>> GetInstanceHistoryAsync(Guid id, FlowInstancePageRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// Gets the output that a <c>Completed</c> or <c>Failed</c> instance stored when it finished: the values of
+    /// the fields that its definition declares as output. It reads only the record, never the snapshot, so it
+    /// needs no key. A finished instance with no stored output gives an empty output. Fails, without an
+    /// exception, when the instance is <c>Running</c> or <c>Paused</c>, and the message names the state. Fails
+    /// with a <see cref="FlowInstanceNotFoundException"/> when the instance is not stored, and with a
+    /// <see cref="FlowSnapshotException"/> when the stored output cannot be read. It sends no event.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The output is stored in clear text and is not authenticated. Do not declare a field that holds a secret,
+    /// a credential or personal data that must stay encrypted.
+    /// </para>
+    /// <para>
+    /// Only simple values are stored: text, booleans, numbers, <see cref="Guid"/>, dates and times, durations and
+    /// enumerations. A <see cref="DateTime"/> is stored in UTC. A declared field with a value of any other type is
+    /// left out when the instance finishes, and <see cref="FlowOutput.Omitted"/> is always empty here.
+    /// </para>
+    /// <para>
+    /// Breaking change for implementers of <see cref="IFlowVault"/>. Migration: implement the member.
+    /// </para>
+    /// </remarks>
+    /// <param name="id">Identifier of the instance.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The stored output, or a failure.</returns>
+    Task<Result<FlowOutput>> GetInstanceOutputAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stores the flow and moves its stored state to <paramref name="state"/> in one write. The instance must

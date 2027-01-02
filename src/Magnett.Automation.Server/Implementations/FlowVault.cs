@@ -11,6 +11,7 @@ using Magnett.Automation.Core.StateMachines.Implementations;
 using Magnett.Automation.Core.WorkFlows.Definitions;
 using Magnett.Automation.Core.WorkFlows.Runtimes;
 using Magnett.Automation.Core.WorkFlows.Runtimes.Implementations;
+using Magnett.Automation.Core.WorkFlows.Runtimes.Models;
 using Magnett.Automation.Server.Builders;
 using Magnett.Automation.Server.Events;
 using Magnett.Automation.Server.Exceptions;
@@ -300,6 +301,27 @@ public class FlowVault : EventEmitterEntity, IFlowVault
     }
 
     /// <inheritdoc />
+    public async Task<Result<FlowOutput>> GetInstanceOutputAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var storedResult = await _repository.GetAsync(id, cancellationToken);
+        if (storedResult.IsFailure)
+        {
+            return Result<FlowOutput>.Failure(storedResult.ErrorMessage ?? GetInstanceFailedMessage, storedResult.Exception);
+        }
+
+        var stored = storedResult.Value;
+        if (stored.State != FlowState.Completed && stored.State != FlowState.Failed)
+        {
+            return Result<FlowOutput>.Failure(
+                $"Flow instance '{id}' is {stored.State.Name} and has no output until it finishes");
+        }
+
+        return stored.OutputPayload is null
+            ? Result<FlowOutput>.Success(FlowOutput.Empty)
+            : FlowOutputSerializer.Read(stored.OutputPayload);
+    }
+
+    /// <inheritdoc />
     public async Task<Result<FlowInstance>> SaveInstanceAsync(FlowInstance instance, FlowState state, CancellationToken ct)
     {
         if (instance == null)
@@ -356,6 +378,10 @@ public class FlowVault : EventEmitterEntity, IFlowVault
                 flow.Id, protectedResult.ErrorMessage ?? "Failed to encrypt the flow snapshot", protectedResult.Exception, ct);
         }
 
+        var outputPayload = stateChanges && isFinished
+            ? await CaptureOutputAsync(flow, stored, ct)
+            : stored.OutputPayload;
+
         var now = Now();
         var newRevision = instance.Revision + 1;
         var record = stored with
@@ -364,6 +390,7 @@ public class FlowVault : EventEmitterEntity, IFlowVault
             UpdatedAt = now,
             KeyId = protectedResult.Value.KeyId,
             Payload = protectedResult.Value.Payload,
+            OutputPayload = outputPayload,
         };
         var transition = stateChanges
             ? new FlowInstanceTransition(flow.Id, stored.State, state, newRevision, now)
@@ -392,6 +419,32 @@ public class FlowVault : EventEmitterEntity, IFlowVault
         _logger.LogDebug("Saved workflow instance {FlowId} in state {State}", flow.Id, state.Name);
 
         return Result<FlowInstance>.Success(instance with { Revision = newRevision });
+    }
+
+    /// <summary>
+    /// Reads the output that the definition of the instance declares from the context that is being saved.
+    /// It does not use the current node, so a flow that stopped on an exception has an output too.
+    /// </summary>
+    /// <returns>The clear payload to store, or null when there is no value to store.</returns>
+    private async Task<byte[]?> CaptureOutputAsync(IFlow flow, FlowInstanceRecord stored, CancellationToken ct)
+    {
+        var definitionResult = await _definitions.GetAsync(stored.DefinitionKey, stored.DefinitionVersion, ct);
+        if (definitionResult.IsFailure)
+        {
+            return null;
+        }
+
+        var output = FlowOutputReader.Read(flow.Context, definitionResult.Value.OutputPaths);
+        var (payload, unsupported) = FlowOutputSerializer.Write(output.Values);
+        if (unsupported.Count > 0)
+        {
+            _logger.LogWarning(
+                "The output of workflow instance {FlowId} was stored without {Paths}, whose values cannot be stored",
+                flow.Id,
+                string.Join(", ", unsupported));
+        }
+
+        return payload;
     }
 
     private async Task<Result<FlowInstance>?> CheckSavePreconditionsAsync(
