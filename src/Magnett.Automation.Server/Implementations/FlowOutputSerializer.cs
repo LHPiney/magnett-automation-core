@@ -20,7 +20,7 @@ internal static class FlowOutputSerializer
     private const string EnumTypeName = "enum";
     private const string UnreadableMessage = "The stored flow output is not valid.";
 
-    // Characters that make Type.GetType build a generic, array, pointer or reference type, or that
+    // Characters that make Assembly.GetType build a generic, array, pointer or reference type, or that
     // carry an assembly name inside the type name.
     private static readonly char[] TypeSyntaxCharacters = ['`', '[', ']', '*', '&', ',', '\\'];
 
@@ -115,9 +115,9 @@ internal static class FlowOutputSerializer
         {
             return Result<FlowOutput>.Failure(exception.Message, exception);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            // The payload is untrusted: a bad type or assembly name alone can raise many unrelated exception types.
+            // The payload is untrusted: a bad value or type name alone can raise many unrelated exception types.
             return Result<FlowOutput>.Failure(UnreadableMessage, new FlowSnapshotException(UnreadableMessage, exception));
         }
     }
@@ -153,8 +153,8 @@ internal static class FlowOutputSerializer
                 ? new EntryDto(path, EnumTypeName, type.FullName, type.Assembly.GetName().Name, ToElement(value.ToString()))
                 : new EntryDto(path, SimpleTypeNames[type], null, null, ToElement(ToJsonValue(value)));
 
-            // One value that cannot be read back (for example an enumeration of a plug-in, whose type
-            // cannot be found by name) would make the whole payload unreadable.
+            // One value that cannot be read back (for example an enumeration whose assembly
+            // shares its name with another loaded one) would make the whole payload unreadable.
             return value.Equals(ReadValue(entry));
         }
         catch (Exception)
@@ -212,18 +212,25 @@ internal static class FlowOutputSerializer
 
     /// <summary>
     /// Finds an enumeration by name. It is the only type that the payload can name, and nothing is created
-    /// before the type is known to be an enumeration.
+    /// before the type is known to be an enumeration. Only loaded assemblies are searched: loading one runs
+    /// its module initializer, so the payload must not choose what is loaded.
     /// </summary>
     private static Type ResolveEnum(EntryDto entry)
     {
-        var isPlainName = entry.EnumType is not null
-            && entry.Assembly is not null
-            && entry.EnumType.IndexOfAny(TypeSyntaxCharacters) < 0
-            && !entry.Assembly.Contains(',');
-
-        return isPlainName && Type.GetType($"{entry.EnumType}, {entry.Assembly}") is { IsEnum: true } type
+        return entry is { EnumType: { } typeName, Assembly: { } assemblyName }
+            && typeName.IndexOfAny(TypeSyntaxCharacters) < 0
+            && !assemblyName.Contains(',')
+            && FindInLoadedAssemblies(typeName, assemblyName) is { IsEnum: true } type
             ? type
-            : throw new FlowSnapshotException($"The stored flow output does not name an enumeration at '{entry.Key}'.");
+            : throw new FlowSnapshotException(
+                $"The stored flow output does not name an enumeration of a loaded assembly at '{entry.Key}'.");
+    }
+
+    private static Type? FindInLoadedAssemblies(string typeName, string assemblyName)
+    {
+        return AppDomain.CurrentDomain.GetAssemblies()
+            .FirstOrDefault(assembly => assembly.GetName().Name == assemblyName)
+            ?.GetType(typeName, throwOnError: false, ignoreCase: false);
     }
 
     private sealed record DocumentDto(int FormatVersion, IReadOnlyList<EntryDto> Values);

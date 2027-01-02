@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -184,7 +187,7 @@ public class FlowVaultOutputTest
         _harness.Keys.Fails = true;
 
         // Act
-        var result = await _harness.Vault.GetInstanceOutputAsync(instance.Flow.Id);
+        var result = await _harness.Vault.GetInstanceOutputAsync(instance.Flow.Id, CancellationToken.None);
 
         // Assert
         Assert.Equal("Ana", VaultHarness.Success(result).Values["buyer"]);
@@ -195,7 +198,7 @@ public class FlowVaultOutputTest
     {
         // AC-017
         // Act
-        var result = await _harness.Vault.GetInstanceOutputAsync(Guid.NewGuid());
+        var result = await _harness.Vault.GetInstanceOutputAsync(Guid.NewGuid(), CancellationToken.None);
 
         // Assert
         Assert.True(result.IsFailure);
@@ -213,7 +216,7 @@ public class FlowVaultOutputTest
         _harness.Keys.Fails = true;
 
         // Act
-        var result = await _harness.Vault.GetInstanceOutputAsync(instance.Flow.Id);
+        var result = await _harness.Vault.GetInstanceOutputAsync(instance.Flow.Id, CancellationToken.None);
 
         // Assert
         Assert.True(result.IsFailure);
@@ -230,7 +233,7 @@ public class FlowVaultOutputTest
         Assert.Null((await _harness.StoredAsync(instance.Flow.Id)).OutputPayload);
 
         // Act
-        var result = await _harness.Vault.GetInstanceOutputAsync(instance.Flow.Id);
+        var result = await _harness.Vault.GetInstanceOutputAsync(instance.Flow.Id, CancellationToken.None);
 
         // Assert
         var output = VaultHarness.Success(result);
@@ -303,7 +306,7 @@ public class FlowVaultOutputTest
             + EnumEntry("System.DayOfWeek", "System.Private.CoreLib", "Monday").Replace("\"a\"", "\"c\"")));
 
         // Act
-        var result = await _harness.Vault.GetInstanceOutputAsync(id);
+        var result = await _harness.Vault.GetInstanceOutputAsync(id, CancellationToken.None);
 
         // Assert
         Assert.Equal(new object?[] { 1, null, DayOfWeek.Monday }, VaultHarness.Success(result).Values.Values);
@@ -320,10 +323,44 @@ public class FlowVaultOutputTest
         var id = await FinishedWithPayloadAsync(payload);
 
         // Act
-        var result = await _harness.Vault.GetInstanceOutputAsync(id);
+        var result = await _harness.Vault.GetInstanceOutputAsync(id, CancellationToken.None);
 
         // Assert
         Assert.True(result.IsFailure, $"A payload with this fault was read: {fault}");
+        Assert.IsType<FlowSnapshotException>(result.Exception);
+    }
+
+    [Fact]
+    public async Task GetInstanceOutputAsync_WhenPayloadNamesAssemblyThatIsNotLoaded_ReturnsFailureWithoutLoadingIt()
+    {
+        // FR-009: loading an assembly runs its code, so the payload must not choose one. The runtime raises
+        // Resolving when it is asked to load an assembly that it does not know, so the handler sees any attempt.
+        // Arrange
+        const string assemblyName = "Magnett.Automation.NotLoaded";
+        var loadAttempts = new ConcurrentQueue<string?>();
+        Assembly? RecordAttempt(AssemblyLoadContext context, AssemblyName name)
+        {
+            loadAttempts.Enqueue(name.Name);
+            return null;
+        }
+
+        var id = await FinishedWithPayloadAsync(Payload(EnumEntry("Some.Enum", assemblyName, "x")));
+        AssemblyLoadContext.Default.Resolving += RecordAttempt;
+
+        // Act
+        Result<FlowOutput> result;
+        try
+        {
+            result = await _harness.Vault.GetInstanceOutputAsync(id, CancellationToken.None);
+        }
+        finally
+        {
+            AssemblyLoadContext.Default.Resolving -= RecordAttempt;
+        }
+
+        // Assert
+        Assert.DoesNotContain(assemblyName, loadAttempts);
+        Assert.True(result.IsFailure);
         Assert.IsType<FlowSnapshotException>(result.Exception);
     }
 
@@ -569,6 +606,6 @@ public class FlowVaultOutputTest
 
     private async Task<FlowOutput> OutputAsync(FlowInstance instance)
     {
-        return VaultHarness.Success(await _harness.Vault.GetInstanceOutputAsync(instance.Flow.Id));
+        return VaultHarness.Success(await _harness.Vault.GetInstanceOutputAsync(instance.Flow.Id, CancellationToken.None));
     }
 }

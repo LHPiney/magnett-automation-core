@@ -372,7 +372,7 @@ if (result.IsSuccess)
 - Only simple values are stored: text, booleans, numbers, `Guid`, dates and times, durations and enumerations. A value keeps its type after the round trip. A `DateTime` is stored in UTC.
 - A declared path that cannot be read, or whose value is of another type (a complex object, a collection), is left out of the stored output and the vault logs a warning. The save still succeeds. `FlowOutput.Omitted` is always empty here.
 - If the definition cannot be loaded at the finish, the save succeeds with an empty output and a warning is logged.
-- A stored output that cannot be read fails with a `FlowSnapshotException`.
+- A stored output that cannot be read fails with a `FlowSnapshotException`. This includes an enumeration whose assembly is not loaded in the process: the vault never loads an assembly that the stored output names.
 - `ListInstancesAsync` summaries carry no output, and the output adds no event.
 - A repository stores the output bytes as given and keeps them when a purge clears the snapshot payload (`FlowInstanceRecord.OutputPayload`).
 

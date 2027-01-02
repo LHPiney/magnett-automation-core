@@ -121,15 +121,16 @@ public interface IFlowVault
     /// Only simple values are stored: text, booleans, numbers, <see cref="Guid"/>, dates and times, durations and
     /// enumerations. A <see cref="DateTime"/> is stored in UTC. A declared field with a value of any other type is
     /// left out when the instance finishes, and <see cref="FlowOutput.Omitted"/> is always empty here.
+    /// An enumeration is read only when its assembly is already loaded in the process; otherwise the read fails.
     /// </para>
     /// <para>
     /// Breaking change for implementers of <see cref="IFlowVault"/>. Migration: implement the member.
     /// </para>
     /// </remarks>
     /// <param name="id">Identifier of the instance.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="ct">Cancellation token.</param>
     /// <returns>The stored output, or a failure.</returns>
-    Task<Result<FlowOutput>> GetInstanceOutputAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Result<FlowOutput>> GetInstanceOutputAsync(Guid id, CancellationToken ct);
 
     /// <summary>
     /// Stores the flow and moves its stored state to <paramref name="state"/> in one write. The instance must

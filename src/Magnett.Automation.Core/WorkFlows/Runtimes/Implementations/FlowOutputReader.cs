@@ -16,8 +16,9 @@ public static class FlowOutputReader
     /// <remarks>
     /// A path is left out of the values and reported in <see cref="FlowOutput.Omitted"/> when a name is
     /// not found, when more than one field matches a name (different types), when a middle value is not a
-    /// <see cref="Context"/>, when the final value is a <see cref="Context"/>, or when the path goes back
-    /// to a context that it already went through. Values and omitted paths follow the order of
+    /// <see cref="Context"/>, or when the final value is a <see cref="Context"/>. A path that goes back to a
+    /// context that it already went through is also omitted, because <see cref="Context.Root"/> returns a
+    /// view with no fields for a repeated context. Values and omitted paths follow the order of
     /// <paramref name="paths"/>. Value objects are shared with the context, not copied.
     /// </remarks>
     /// <param name="context">The root context of the flow.</param>

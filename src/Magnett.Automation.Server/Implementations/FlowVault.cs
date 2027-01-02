@@ -304,9 +304,9 @@ public class FlowVault : EventEmitterEntity, IFlowVault
     }
 
     /// <inheritdoc />
-    public async Task<Result<FlowOutput>> GetInstanceOutputAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<Result<FlowOutput>> GetInstanceOutputAsync(Guid id, CancellationToken ct)
     {
-        var storedResult = await _repository.GetAsync(id, cancellationToken);
+        var storedResult = await _repository.GetAsync(id, ct);
         if (storedResult.IsFailure)
         {
             return Result<FlowOutput>.Failure(storedResult.ErrorMessage ?? GetInstanceFailedMessage, storedResult.Exception);
