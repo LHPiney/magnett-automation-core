@@ -85,15 +85,16 @@ public class FlowDefinitionValidator : IFlowDefinitionValidator
             }
         }
 
-        var outputFault = HasUnnamedOutputField(model)
+        return ValidateOutput(model);
+    }
+
+    private static Result ValidateOutput(FlowDefinitionModel model)
+    {
+        var fault = HasUnnamedOutputField(model)
             ? new InvalidFlowDefinitionSchemaException("An output path has a missing or empty field name.")
             : FlowOutputRule.Validate(FlowDefinitionModelMapper.ToOutputPaths(model.Output));
-        if (outputFault != null)
-        {
-            return Result.Failure(outputFault.Message, outputFault);
-        }
 
-        return Result.Success();
+        return fault == null ? Result.Success() : Result.Failure(fault.Message, fault);
     }
 
     // A null or empty name cannot become a key, so it is reported here and never reaches the mapper.

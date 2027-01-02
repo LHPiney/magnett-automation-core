@@ -25,11 +25,19 @@ public sealed record FlowOutputPath
     {
         ArgumentNullException.ThrowIfNull(names);
 
-        _names = names
-            .Select(name => CommonNamedKey.Create(
-                (name ?? throw new ArgumentNullException(nameof(names))).Name,
-                name.Scope))
-            .ToArray();
+        var copies = new List<CommonNamedKey>();
+
+        foreach (var name in names)
+        {
+            if (name is null)
+            {
+                throw new ArgumentNullException(nameof(names), "A name of the path is null.");
+            }
+
+            copies.Add(CommonNamedKey.Create(name.Name, name.Scope));
+        }
+
+        _names = copies.ToArray();
     }
 
     /// <summary>

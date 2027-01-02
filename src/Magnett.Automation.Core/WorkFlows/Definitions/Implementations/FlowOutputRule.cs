@@ -1,3 +1,4 @@
+using System.Linq;
 using Magnett.Automation.Core.WorkFlows.Definitions.Exceptions;
 using Magnett.Automation.Core.WorkFlows.Definitions.Models;
 
@@ -25,18 +26,18 @@ internal static class FlowOutputRule
                 return new InvalidFlowDefinitionSchemaException("An output path must have at least one field.");
             }
 
-            foreach (var name in path.Names)
+            foreach (var name in path.Names.Select(key => key.Name))
             {
-                if (string.IsNullOrWhiteSpace(name.Name))
+                if (string.IsNullOrWhiteSpace(name))
                 {
                     return new InvalidFlowDefinitionSchemaException(
                         $"Output path '{path.Key}' has a blank field name.");
                 }
 
-                if (name.Name.Contains('.'))
+                if (name.Contains('.'))
                 {
                     return new InvalidFlowDefinitionSchemaException(
-                        $"Output field name '{name.Name}' must not contain a dot.");
+                        $"Output field name '{name}' must not contain a dot.");
                 }
             }
 

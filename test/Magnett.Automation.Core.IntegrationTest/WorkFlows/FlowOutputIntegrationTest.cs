@@ -28,6 +28,7 @@ public class FlowOutputIntegrationTest : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+        GC.SuppressFinalize(this);
     }
 
     // AC-003: typed fields in code and plain names in a file declare the same output.
@@ -83,9 +84,9 @@ public class FlowOutputIntegrationTest : IDisposable
         protected async override Task<NodeExit> HandleAsync(Context context, CancellationToken cancellationToken = default)
         {
             var order = Context.Create();
-            await order.StoreAsync(Buyer, "Ada");
-            await context.StoreAsync(Order, order);
-            await context.StoreAsync(Status, "paid");
+            await order.StoreAsync(Buyer, "Ada", cancellationToken);
+            await context.StoreAsync(Order, order, cancellationToken);
+            await context.StoreAsync(Status, "paid", cancellationToken);
 
             return NodeExit.Completed("done");
         }

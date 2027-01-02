@@ -12,6 +12,8 @@ namespace Magnett.Automation.Core.UnitTest.WorkFlows.Definitions.Serialization;
 
 public class FlowDefinitionModelMapperTest
 {
+    private static readonly string[] ExpectedOutputKeys = ["zeta", "order.buyer", "alpha"];
+
     public class NestedNode
     {
     }
@@ -104,7 +106,7 @@ public class FlowDefinitionModelMapperTest
         var model = FlowDefinitionModelMapper.ToModel(definition);
         var restored = FlowDefinitionModelMapper.ToFlowDefinition(model);
 
-        Assert.Equal(new[] { "zeta", "order.buyer", "alpha" }, model.Output.Select(p => string.Join('.', p.Fields.Select(f => f.Name))));
+        Assert.Equal(ExpectedOutputKeys, model.Output.Select(p => string.Join('.', p.Fields.Select(f => f.Name))));
         Assert.Equal("sub", model.Output[1].Fields[1].Scope);
         Assert.Equal("default", model.Output[0].Fields[0].Scope);
         Assert.Equal(definition.OutputPaths, restored.OutputPaths);

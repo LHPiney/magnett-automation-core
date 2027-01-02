@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -22,7 +23,7 @@ internal static class FlowOutputSerializer
 
     // Characters that make Assembly.GetType build a generic, array, pointer or reference type, or that
     // carry an assembly name inside the type name.
-    private static readonly char[] TypeSyntaxCharacters = ['`', '[', ']', '*', '&', ',', '\\'];
+    private static readonly SearchValues<char> TypeSyntaxCharacters = SearchValues.Create(['`', '[', ']', '*', '&', ',', '\\']);
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -253,7 +254,7 @@ internal static class FlowOutputSerializer
     private static Type? FindEnum(EntryDto entry)
     {
         if (entry is { EnumType: { } typeName, Assembly: { } assemblyName }
-            && typeName.IndexOfAny(TypeSyntaxCharacters) < 0
+            && typeName.AsSpan().IndexOfAny(TypeSyntaxCharacters) < 0
             && !assemblyName.Contains(','))
         {
             var type = FindInLoadedAssemblies(typeName, assemblyName);
